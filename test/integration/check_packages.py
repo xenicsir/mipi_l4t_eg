@@ -165,6 +165,18 @@ def check_package(deb_path, version_dir, label, som="", pristine_kernel=False):
         if r.returncode != 0:
             return 0, 1, [f"dpkg-deb extract failed: {r.stderr.decode().strip()}"]
 
+        policy = extract_dir / 'etc/eg-camera-configuration'
+        if policy.exists() and policy.read_text().strip() == 'manual':
+            has_dtbos = False
+            cfg = load_camera_db()
+            carriers = [spec for name, spec in cfg.get('carriers', {}).items()
+                        if f'-{name.replace("_", "-")}-eg-cams_' in Path(deb_path).name]
+            allowed = set(carriers[0].get('camera_overlays', [])) if len(carriers) == 1 else set()
+            delivered = {str(p.relative_to(extract_dir/'boot'))
+                         for p in (extract_dir/'boot').rglob('*') if p.is_file()}
+            if delivered != allowed:
+                errors.append('Manual integration package must contain exactly its declared draft overlays')
+
         # Absolute NVIDIA links must be checked without dereferencing on the host.
         jetsonio_errors = check_tree(extract_dir / "opt/eg/jetson-io")
         if jetsonio_errors:

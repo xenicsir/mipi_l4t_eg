@@ -279,17 +279,20 @@ else
 	# fresh by tools/extract_cti_headers.sh whenever it's rerun.
 	if [[ "$PRISTINE_KERNEL" == "1" ]]; then
 		CTI_SRC_DIR="$ROOT_DIR/sources/$L4T_VERSION/Linux_for_Tegra_cti_pristine"
-		CTI_KDIR_LINUX_HEADERS=$(find "$CTI_SRC_DIR/cti-kdir/usr/src" -maxdepth 1 -mindepth 1 -type d -iname "linux-headers-*" 2>/dev/null | head -1)
-		CTI_KDIR=""
-		[[ -n "$CTI_KDIR_LINUX_HEADERS" ]] && CTI_KDIR=$(find "$CTI_KDIR_LINUX_HEADERS" -maxdepth 4 -type d -iname "kernel-source" 2>/dev/null | head -1)
-		CTI_OOT_ROOT="$CTI_SRC_DIR/cti-oot-headers/usr/src/nvidia/nvidia-oot"
-		CTI_I2C_DIR="$L4T_SRC/nvidia-oot/drivers/media/i2c"
-
-		if [[ -z "$CTI_KDIR" || ! -f "$CTI_OOT_ROOT/Module.symvers" ]]; then
-			echo "ERROR: CTI headers not found under sources/$L4T_VERSION/Linux_for_Tegra_cti_pristine/."
-			echo "  Run: ./tools/extract_cti_headers.sh $L4T_VERSION"
-			exit 1
-		fi
+        mapfile -t CTI_HEADER_PATHS < <(python3 "$ROOT_DIR/tools/cti_headers.py" "$CTI_SRC_DIR")
+        if [[ ${#CTI_HEADER_PATHS[@]} -ne 3 ]]; then
+            echo "ERROR: incomplete CTI headers; run --prepare for this configuration." >&2
+            exit 1
+        fi
+        CTI_KDIR="${CTI_HEADER_PATHS[0]}"
+        CTI_OOT_ROOT="${CTI_HEADER_PATHS[1]}"
+        CTI_KERNEL_RELEASE="${CTI_HEADER_PATHS[2]}"
+        CTI_I2C_DIR="$L4T_SRC/nvidia-oot/drivers/media/i2c"
+        if [[ -n "$VENDOR_ARCHIVE_SHA256" ]] &&
+           [[ "$(awk '{print $1}' "$CTI_SRC_DIR/archive.sha256" 2>/dev/null)" != "$VENDOR_ARCHIVE_SHA256" ]]; then
+            echo "ERROR: CTI headers do not match the configured BSP archive; run --prepare." >&2
+            exit 1
+        fi
 
 		# CTI's kernel-source tree ships prebuilt host build tools (fixdep,
 		# modpost, conf, dtc, kallsyms...) compiled for aarch64 — this
@@ -317,6 +320,18 @@ else
 			fi
 		done < <(find "$CTI_KDIR/scripts" -type f -executable 2>/dev/null)
 
+        CTI_INCLUDE_FLAGS="-I$CTI_OOT_ROOT/include"
+        if grep -q '<nvidia/conftest.h>' "$CTI_OOT_ROOT/include/media/camera_common.h"; then
+            # Public struct layouts depend on these probes: use CTI's configured
+            # kernel, never the intermediate generic build's probe results.
+            CTI_CONFTEST_DIR="$CTI_SRC_DIR/conftest"
+            run_build_step "Probing CTI kernel interfaces..." \
+                make -C "$L4T_SRC" conftest MAKECMDGOALS=modules \
+                KERNEL_HEADERS="$CTI_KDIR" KERNEL_OUTPUT="$CTI_KDIR" \
+                NVIDIA_CONFTEST="$CTI_CONFTEST_DIR"
+            CTI_INCLUDE_FLAGS+=" -I$CTI_CONFTEST_DIR"
+        fi
+
 		# Target the 2 EG .ko files by name (not the generic "modules" target):
 		# source/nvidia-oot/drivers/media/i2c/Makefile also declares NVIDIA's
 		# own stock drivers (max9295.c, nv_imx219.c...), which need
@@ -328,19 +343,24 @@ else
 			make -C "$CTI_KDIR" M="$CTI_I2C_DIR" \
 				ARCH=arm64 CROSS_COMPILE="${TOOLCHAIN_PREFIX}" \
 				KBUILD_EXTRA_SYMBOLS="$CTI_OOT_ROOT/Module.symvers" \
-				KCPPFLAGS="-I$CTI_OOT_ROOT/include" \
+				KCPPFLAGS="$CTI_INCLUDE_FLAGS" \
 				PRISTINE_KERNEL=1 \
 				dione_ir.ko eg-ec-mipi.ko
 
+        run_build_step "Verifying CTI module symbol versions..." \
+            python3 "$ROOT_DIR/tools/verify_cti_modules.py" "$CTI_SRC_DIR" \
+            "$CTI_I2C_DIR/dione_ir.ko" "$CTI_I2C_DIR/eg-ec-mipi.ko"
+
 		for mod in dione_ir eg-ec-mipi; do
-			installed=$(find "$JETSON_DIR/${LINUX_FOR_TEGRA_DIR}/rootfs/lib/modules" -name "${mod}.ko" 2>/dev/null | head -1)
 			built="$CTI_I2C_DIR/${mod}.ko"
-			if [[ -n "$installed" && -f "$built" ]]; then
-				sudo cp -fv "$built" "$installed"
-			else
-				echo "ERROR: could not overwrite $mod.ko against real CTI ABI (installed=$installed built=$built)"
-				exit 1
-			fi
+            module_release=$(modinfo -F vermagic "$built" | awk '{print $1}')
+            if [[ "$module_release" != "$CTI_KERNEL_RELEASE" ]]; then
+                echo "ERROR: $mod.ko targets $module_release, expected $CTI_KERNEL_RELEASE" >&2
+                exit 1
+            fi
+            installed="$INSTALL_MOD_PATH/lib/modules/$CTI_KERNEL_RELEASE/updates/drivers/media/i2c"
+            sudo mkdir -p "$installed"
+            sudo cp -fv "$built" "$installed/"
 		done
 	fi
 

@@ -72,18 +72,21 @@ class DeploymentMatrixGenerator:
     }
 
     STATUS_ICONS = {
+        "integration_required": "🔧",
         "tested": "✅",
         "theoretically_supported": "⚠️",
         "not_supported": "❌",
     }
 
     STATUS_LABELS = {
+        "integration_required": "Modules available; camera integration required",
         "tested": "Tested",
         "theoretically_supported": "Theoretically Supported",
         "not_supported": "Not Supported",
     }
 
     STATUS_COLORS = {
+        "integration_required": "#6c757d",
         "tested": "#28a745",
         "theoretically_supported": "#ffc107",
         "not_supported": "#dc3545",
@@ -176,8 +179,8 @@ class DeploymentMatrixGenerator:
         The cable-adapter table groups every 15-pin camera under one column
         heading, written out by hand in the three renderers. Those names are not
         driven by the camera list, so a camera disabled in eg_config.yaml would
-        still be advertised there — the exact kind of leftover that makes a
-        customer ask about a product we are not shipping.
+        still be listed there. Filter these labels to keep the matrix consistent
+        with the enabled camera list.
         """
         names = [n.strip() for n in label.split('/')]
         kept = [n for n in names if n.split('(')[0].strip() not in self._disabled_names]
@@ -217,6 +220,8 @@ class DeploymentMatrixGenerator:
         platform = self.platforms_by_id[platform_id]
         if camera_id in platform.get('unsupported_cameras', []):
             return ('not_supported', None, None) if self.platform_available(platform_id, l4t_version) else (None, None, None)
+        if platform.get('integration_only') and self.platform_available(platform_id, l4t_version):
+            return 'integration_required', None, None
 
         # 1. Explicit entry
         for entry in self.matrix_data:
@@ -243,7 +248,7 @@ class DeploymentMatrixGenerator:
             return result
         if not self.platform_available(platform_id, version):
             return result
-        if self.get_status(platform_id, camera_id, version)[0] in (None, 'not_supported'):
+        if self.get_status(platform_id, camera_id, version)[0] in (None, 'not_supported', 'integration_required'):
             return result
         profile = self.camera_db.get('hardware_pipeline', {}).get('versions', {}).get(version, {})
         supported = profile.get('formats', [])
@@ -303,7 +308,8 @@ class DeploymentMatrixGenerator:
         vendor = binding['vendor']
         return (str(version) in binding.get('versions', [str(version)])
                 and vendor in cfg.get('vendors', [])
-                and binding['carrier'] in self.camera_db.get('vendors', {}).get(vendor, {}).get('carriers', []))
+                and binding['carrier'] in cfg.get('vendor_carriers', {}).get(
+                    vendor, self.camera_db.get('vendors', {}).get(vendor, {}).get('carriers', [])))
 
     def get_all_l4t_versions(self):
         """Get all unique L4T versions: union of eg_config.yaml and deployment_matrix_data.yaml."""

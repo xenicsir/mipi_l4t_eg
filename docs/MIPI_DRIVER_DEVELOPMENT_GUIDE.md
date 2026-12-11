@@ -726,6 +726,13 @@ This covers adding support for an entirely new L4T version (e.g., 36.5.0) that i
 
 ### Step 1: Update eg_config.yaml
 
+Use `versions.<version>.vendor_carriers` to
+restrict each version to the carriers matching its BSP, and set
+`carriers.<carrier>.camera_configuration: manual` for an integration candidate.
+Its optional `camera_overlays` list declares the compiled draft DTBOs to include
+in the package. They are delivered without changing the boot configuration;
+incomplete sensor nodes must remain disabled and carry explicit TODO comments.
+
 Add the new version entry with BSP download URLs, toolchain info, vendor list, and supported platforms:
 
 ```yaml

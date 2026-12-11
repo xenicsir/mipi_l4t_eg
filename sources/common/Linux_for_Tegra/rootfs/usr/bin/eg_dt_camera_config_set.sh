@@ -1,5 +1,12 @@
 #!/bin/bash
 
+# Integration-only packages preserve the board vendor's camera graph. Generic
+# MIPI overlays must not replace an existing board-specific configuration.
+if [[ -r /etc/eg-camera-configuration ]] && grep -qx manual /etc/eg-camera-configuration; then
+    echo "This package requires a board-specific camera Device Tree; automatic EG overlays are unavailable." >&2
+    exit 1
+fi
+
 # Camera database: camera_name -> MIPI lane overlay suffix (empty = no overlay needed)
 #
 # Spell each camera ONCE, in its canonical form. What the user types is matched
@@ -21,7 +28,7 @@ declare -A CAMERA_LANES=(
 
 # Obsolete names, kept working for backward compatibility and mapped to the
 # camera they used to designate. Not case variants (those are handled on their
-# own): these are former product names still living in customer scripts and
+# own): these are former product names still used in existing scripts and
 # notes. Deliberately absent from "Supported cameras" -- the list advertises the
 # current name only, one line per camera, while an old script keeps running.
 declare -A CAMERA_ALIASES=(
@@ -41,9 +48,9 @@ declare -A CAMERA_X4=(
 )
 
 # Cameras this package actually ships, from /etc/eg_cameras (generated at build
-# time from eg_config.yaml). A camera can be built and installed yet withheld
-# from customers -- development on hold, mode not validated -- and this is where
-# that decision lands on the target.
+# time from eg_config.yaml). A camera can be built and installed yet disabled
+# in this package, for example when development is on hold or a mode has not
+# been validated. The manifest applies that availability setting on the target.
 #
 # No manifest means no restriction: an older package, or a hand-assembled
 # rootfs, must keep working exactly as before rather than refuse every camera.
@@ -356,7 +363,7 @@ for arg in "$@"; do
 		exit 1
 	fi
 
-	# Withheld from customers in this package -- distinct from the SoM
+	# Disabled in this package -- distinct from the SoM
 	# restriction below, which is a hardware impossibility rather than a
 	# decision. Keep the two messages apart: one may change tomorrow, the
 	# other never will.

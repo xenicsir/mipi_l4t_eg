@@ -115,6 +115,17 @@ endif
 dtbo-y += tegra234-p3767-camera-dsboard-ornxs-eg-cams-dione.dtbo
 dtbo-y += tegra234-p3767-camera-eg-cams-dione-cam0-lane-swap.dtbo
 
+# CTI Rogue integration drafts: built for review, activated manually.
+dtbo-y += tegra234-cti-rogue-camera-eg-cams.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam0-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam1-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam2-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam3-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam4-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam5-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam6-ec.dtbo
+dtbo-y += tegra234-cti-rogue-camera-eg-cam7-ec.dtbo
+
 dtbo-y += tegra234-p3737-camera-eg-cams-dione.dtbo
 dtbo-y += tegra234-p3737-camera-eg-cams-disable-imx219.dtbo
 dtbo-y += tegra234-p3737-camera-eg-cam0-ec-1-lane.dtbo

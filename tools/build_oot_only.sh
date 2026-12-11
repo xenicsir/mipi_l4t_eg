@@ -4,8 +4,8 @@
 # modules WITHOUT ever compiling the kernel (no Image, no vmlinux, no kernel
 # .ko).
 #
-# This is the sequence a customer follows when they only want our camera
-# module against their own stock kernel, instead of our full delivery package.
+# This sequence builds camera modules against an existing stock kernel
+# without generating a full delivery package.
 #
 # ---------------------------------------------------------------------------
 # THIS IS A DEVELOPMENT AID, NOT A BUILD PATH.
@@ -145,7 +145,7 @@ OOT=/tmp/stock-oot/usr/src/nvidia/nvidia-oot
 
 #   the -headers package ships host tools built for aarch64 (it is meant for
 #   native on-device builds): swap in the x86_64 ones step 1 just produced.
-#   A customer building natively on the Jetson can skip this entirely.
+#   Native builds on the Jetson can skip this step.
 while IFS= read -r t; do
    rel="${t#$KDIR/}"
    if file -b "$t" | grep -q 'ARM aarch64' && [[ -f "$KDIR_OURS/$rel" ]]; then
@@ -153,7 +153,7 @@ while IFS= read -r t; do
    fi
 done < <(find "$KDIR/scripts" -type f -executable)
 
-# ── 4. the modules, the way the customer will build them ─────────────────────
+# ── 4. build external camera modules against the stock kernel ───────────────
 make -C "$KDIR" M="$L4T_SRC/nvidia-oot/drivers/media/i2c" \
      ARCH=arm64 CROSS_COMPILE=$CROSS_COMPILE \
      KBUILD_EXTRA_SYMBOLS="$OOT/Module.symvers" \
@@ -168,7 +168,7 @@ make -C "$KDIR" M="$L4T_SRC/nvidia-oot/drivers/media/i2c" \
 #   only one outside these three that consumes a symbol whose CRC our patches
 #   change is nvhost-nvcsi-t194, which is itself one of them. The sensor drivers
 #   (nv_imx219...) only use tegracam_* and tegra_camera_device_*, whose CRCs are
-#   untouched -- so the customer does NOT have to rebuild them.
+#   unchanged -- so these sensor drivers do not need rebuilding.
 #   Only these three are built, by naming the .ko targets instead of the
 #   "modules" goal -- "make modules" would compile the 164 modules of
 #   nvidia-oot plus nvgpu, hwpm and nvdisplay to keep 3.

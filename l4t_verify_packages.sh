@@ -479,6 +479,17 @@ verify_package() {
     # For SoM builds, look in the SoM-specific source dir; for vendor builds, use vendor dir
     local dtbo_source_dir="${som_source_dir:-$vendor_source_dir}"
     local expected_dtbo=$(get_expected_eg_dtbo "$version" "$dtbo_source_dir")
+    local camera_configuration=$($_EGCFG "carrier.$carrier.camera_configuration" "$L4T_CONFIG_FILE" 2>/dev/null)
+    if [[ "$camera_configuration" == "manual" ]]; then
+        expected_dtbo=$($_EGCFG "carrier.$carrier.camera_overlays" "$L4T_CONFIG_FILE" | tr ' ' '\n')
+        check_file "$package_dir/etc/eg-camera-configuration" "Manual camera integration policy"
+        while IFS= read -r boot_file; do
+            if ! grep -Fxq "$boot_file" <<< "$expected_dtbo"; then
+                echo "  [ERROR] Undeclared boot file in manual integration package: $boot_file"
+                PKG_ERRORS=$((PKG_ERRORS + 1))
+            fi
+        done < <(find "$package_dir/boot" -type f -printf '%P\n' 2>/dev/null)
+    fi
     local dtbo_count=0
     local dtbo_missing=0
 
@@ -504,8 +515,8 @@ verify_package() {
         else
             echo -e "  ${RED}[ERROR]${NC} $dtbo_missing/$dtbo_count EG device tree overlays missing"
         fi
-    else
-        # Fallback: check if any EG dtbo files exist
+    elif [[ "$camera_configuration" != "manual" ]]; then
+        # Automatic camera configurations still require EG overlays.
         check_files_exist "$package_dir/boot" "*-eg-*.dtb*" "EG device tree overlays"
     fi
 

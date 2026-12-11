@@ -38,6 +38,12 @@ if [[ -n "$EG_KERNEL_VERSION" ]]; then
 else
    KERNEL_VERSION=$(ls $JETSON_DIR/${LINUX_FOR_TEGRA_DIR}/rootfs/lib/modules/ | grep -v -- '-eg$' | head -1)
 fi
+if [[ "$PRISTINE_KERNEL" == "1" ]]; then
+   mapfile -t CTI_HEADER_PATHS < <(python3 "$ROOT_DIR/tools/cti_headers.py" "$ROOT_DIR/sources/$L4T_VERSION/Linux_for_Tegra_cti_pristine")
+   [[ ${#CTI_HEADER_PATHS[@]} -eq 3 ]] || exit 1
+   KERNEL_VERSION="${CTI_HEADER_PATHS[2]}"
+   STANDALONE_BUILD=0
+fi
 
 # Package naming: jetson-l4t-36.4.3-jp6.2-forecr-dsboard-ornxs-eg-cams
 #                 jetson-l4t-32.7.1-jp4.6.1-t210-eg-cams
@@ -64,6 +70,10 @@ ROOTFS_DIR=$JETSON_DIR/${LINUX_FOR_TEGRA_DIR}/rootfs
 sudo rm -rf ${PACKAGE_NAME}
 
 echo "============================================"
+
+if [[ "$CAMERA_CONFIGURATION" == "manual" ]]; then
+   echo "  Camera integration: manual; preserving CTI boot configuration"
+fi
 echo "Generating package: ${PACKAGE_NAME}"
 echo "  Vendor: $VENDOR"
 [[ -n "$SOM_BOARD" ]] && echo "  SoM: $SOM_BOARD"
@@ -233,8 +243,8 @@ echo "jetson-l4t-${L4T_VERSION_EXTENDED}_eg ${DEB_VERSION} (${GIT_BRANCH}, ${GIT
 # regardless, so flipping `enabled` in eg_config.yaml never triggers a rebuild
 # and never shifts a test expectation; only this one line moves.
 #
-# The target has no access to eg_config.yaml (build configuration, not for
-# customers) and no YAML parser to rely on, so the enabled list is resolved here
+# eg_config.yaml is build-time configuration, not installed on the target.
+# With no target-side YAML parser to rely on, the enabled list is resolved here
 # and shipped as plain text that eg_dt_camera_config_set.sh can grep.
 _ENABLED_CAMERAS=$($_EGCFG cameras.enabled)
 {
@@ -265,6 +275,17 @@ else
 fi
 
 # EG device tree blobs
+if [[ "$CAMERA_CONFIGURATION" == "manual" ]]; then
+   # Manual activation is independent of delivering compiled integration drafts.
+   for dtbo in $($_EGCFG "carrier.$CARRIER_BOARD.camera_overlays" "$L4T_CONFIG_FILE"); do
+      if [[ "$dtbo" != *.dtbo || "$dtbo" == */* || ! -f "$ROOTFS_DIR/boot/$dtbo" ]]; then
+         echo "Error: configured camera overlay missing or invalid: $dtbo" >&2
+         exit 1
+      fi
+      mkdir -p "${PACKAGE_NAME}/boot"
+      sudo cp "$ROOTFS_DIR/boot/$dtbo" "${PACKAGE_NAME}/boot/"
+   done
+else
 for dtb in $ROOTFS_DIR/boot/*-eg-*.dtb*; do
    if [[ -f "$dtb" ]]; then
       mkdir -p "${PACKAGE_NAME}/boot/"
@@ -272,6 +293,10 @@ for dtb in $ROOTFS_DIR/boot/*-eg-*.dtb*; do
       echo "  Added $(basename $dtb)"
    fi
 done
+fi
+
+mkdir -p "${PACKAGE_NAME}/etc"
+printf '%s\n' "$CAMERA_CONFIGURATION" > "${PACKAGE_NAME}/etc/eg-camera-configuration"
 
 #******************************************************************************
 # Step 5: Copy kernel modules
@@ -467,12 +492,22 @@ EOT
 cat >> "$_PREINST" << EOT
 PACKAGE_VERSION_LINE="jetson-l4t-${L4T_VERSION_EXTENDED}_eg ${DEB_VERSION} (${GIT_BRANCH}, ${GIT_COMMIT})"
 EXPECTED_KERNEL_VERSION="${KERNEL_VERSION}"
+EXPECTED_CTI_BSP="${VENDOR_BSP_VERSION}"
+PRISTINE_KERNEL="${PRISTINE_KERNEL}"
 EOT
 
 cat >> "$_PREINST" << 'EOT'
 
 case "$1" in
     install|upgrade)
+        if [[ "$PRISTINE_KERNEL" == "1" && "$(uname -r)" != "$EXPECTED_KERNEL_VERSION" ]]; then
+            echo "Error: CTI modules require kernel $EXPECTED_KERNEL_VERSION; running $(uname -r)." >&2
+            exit 1
+        fi
+        if [[ -n "$EXPECTED_CTI_BSP" && "$(cat /etc/cti/CTI-L4T.version 2>/dev/null)" != "$EXPECTED_CTI_BSP" ]]; then
+            echo "Error: this package requires CTI BSP $EXPECTED_CTI_BSP." >&2
+            exit 1
+        fi
         # Extract the L4T version and vendor from the embedded version_eg_cams string:
         # Generic:  "jetson-l4t-35.6.2_eg ..." -> L4T=35.6.2, VENDOR=generic
         # Forecr:   "jetson-l4t-35.6.2_forecr_eg ..." -> L4T=35.6.2, VENDOR=forecr
@@ -600,6 +635,7 @@ cat >> "$_POSTINST" << EOT
 L4T_VERSION_MAJOR=$L4T_VERSION_MAJOR
 CANONICAL_NAME="${CANONICAL_NAME}"
 CURRENT_PKG="${PACKAGE_NAME//_/-}"
+CAMERA_CONFIGURATION="${CAMERA_CONFIGURATION}"
 EOT
 
 # For vendor packages, inject known board so postinst never calls detect_jetson_board.sh
@@ -621,7 +657,10 @@ cat >> "$_POSTINST" << 'EOT'
 # re-application below stays best-effort: the previous working config is already
 # in place, so a re-apply hiccup must not abort the package upgrade.
 _CONFIG_RC=0
-if ! grep -q "JetsonIO" /boot/extlinux/extlinux.conf 2>/dev/null; then
+if [[ "$CAMERA_CONFIGURATION" == "manual" ]]; then
+   echo "Camera modules installed. Keep the existing CTI boot configuration."
+   echo "Camera integration requires a board-specific Device Tree."
+elif ! grep -q "JetsonIO" /boot/extlinux/extlinux.conf 2>/dev/null; then
    # Fresh install: configure all ports with default camera (Dione)
    eg_dt_camera_config_set.sh || _CONFIG_RC=$?
 else
@@ -774,7 +813,7 @@ if [[ -n "$_MISSING" ]]; then
             ;;
       esac
    done
-   echo "  The camera drivers themselves are installed and fully functional."
+   echo "  Camera modules are installed; streaming also requires a matching camera configuration."
    echo "  Install the missing tool(s) with:"
    echo ""
    echo "sudo apt install$_MISSING"
@@ -796,6 +835,9 @@ EOT
 #******************************************************************************
 cat > "$_POSTRM" << 'EOT'
 #!/bin/bash
+EOT
+printf 'CAMERA_CONFIGURATION="%s"\n' "$CAMERA_CONFIGURATION" >> "$_POSTRM"
+cat >> "$_POSTRM" << 'EOT'
 # A standalone package (e.g. cti) owns its entire /lib/modules/<ver>-eg/ tree;
 # removing it deletes that directory outright when it's the running kernel's,
 # leaving nothing for depmod to scan. Skip rather than fail the removal.
@@ -808,6 +850,8 @@ fi
 
 case "$1" in
     remove|purge)
+        # A manual-integration package preserves the existing boot entries.
+        [[ "$CAMERA_CONFIGURATION" == "manual" ]] && exit 0
         # The JetsonIO entry's FDT/OVERLAYS point at this package's DTB/DTBOs
         # (see postinst); once those files are gone, JetsonIO can no longer
         # boot as configured. Point DEFAULT back at the first LABEL in the
@@ -865,6 +909,18 @@ fi
 #     the driver in the delivery directory and is named explicitly on the apt
 #     command line at install time (see DEPENDENCIES.txt there, and the README).
 # dpkg honours neither field, so the postinst warns when the tools are missing.
+CTI_DEPENDS=()
+if [[ "$PRISTINE_KERNEL" == "1" && -n "$VENDOR_BSP_VERSION" ]]; then
+   # A CTI release marker and uname alone cannot distinguish rebuilt V002 BSPs.
+   # Bind this consumer to the binary kernel/framework packages inspected with
+   # the matching headers, without requiring headers on the target.
+   CTI_PACKAGE_VERSION=$($_EGCFG "version.$L4T_VERSION.sources.$VENDOR.package_version" "$L4T_CONFIG_FILE")
+   for key in kernel_package oot_package; do
+      CTI_PACKAGE=$($_EGCFG "version.$L4T_VERSION.sources.$VENDOR.$key" "$L4T_CONFIG_FILE")
+      [[ -n "$CTI_PACKAGE_VERSION" && -n "$CTI_PACKAGE" ]] || exit 1
+      CTI_DEPENDS+=(--depends "$CTI_PACKAGE (= $CTI_PACKAGE_VERSION)")
+   done
+fi
 fpm -v ${DEB_VERSION} \
    -C ${PACKAGE_NAME} \
    -a arm64 \
@@ -878,6 +934,7 @@ fpm -v ${DEB_VERSION} \
    --deb-recommends python3-serial \
    --deb-recommends python3-numpy \
    --deb-suggests ecswctrl \
+   "${CTI_DEPENDS[@]}" \
    "${EG_GST_RECOMMENDS[@]}" \
    --before-install "$_PREINST" \
    --after-install "$_POSTINST" \

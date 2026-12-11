@@ -122,6 +122,24 @@ platforms:
       - "Keeps the CTI kernel and camera framework. Dione RGB and EngineCore RGB/YUYV are the qualification targets."
       - "Raw 14/16-bit formats and cameras requiring them are unavailable with this package variant."
 
+  - id: cti_rogue_rx_pristine
+    name: Connect Tech Rogue-RX (vendor kernel, integration required)
+    description: AGX Orin / CTI 39.2.0 V002 camera module build; camera integration pending
+    l4t_series: "39.x"
+    som: Tegra234
+    integration_only: true
+    support_source:
+      vendor: cti_pristine
+      carrier: rogue_rx
+      versions: ["39.2"]
+    unsupported_cameras: [ilumos, microlynx, titan]
+    unsupported_formats: [Y16, "Y16 -BE", Y14]
+    notes:
+      - "Build and package support only; no Rogue-RX streaming qualification."
+      - "Preserves CTI kernel, existing drivers and boot configuration."
+      - "Compiled draft camera overlays are included for manual integration."
+      - "The board-specific camera Device Tree must be completed on the target."
+
 cameras:
   dione_ir:
     name: "Dione"

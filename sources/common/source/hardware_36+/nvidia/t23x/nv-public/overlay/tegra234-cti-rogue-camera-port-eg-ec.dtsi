@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+/*
+ * INCOMPLETE: applies after tegra234-cti-rogue-camera-eg-cams.dtbo.
+ * This selects one input's graph but deliberately leaves its EG sensor disabled.
+ * TODO: disable the previous sensor on that input, validate the address alias,
+ * reset/power sequence, format and timing, then set the EG node status to okay.
+ * TODO: check the base tree's global format overrides for the selected modes.
+ * Camera slot numbering is the CTI reference graph order; confirm connectors.
+ * CAM0/1 use NVCSI port 6 and VI stream 5 in this reference tree; preserve the
+ * distinct mappings rather than assuming that every port-index is identical.
+ */
+/ {
+    fragment@0 {
+        target = <EG_ROGUE_SENSOR>;
+        __overlay__ {
+            status = "disabled";
+        };
+    };
+    fragment@1 {
+        target = <EG_ROGUE_SENSOR_OUT>;
+        __overlay__ {
+            remote-endpoint = <&EG_ROGUE_CSI_IN_LABEL>;
+        };
+    };
+    fragment@2 {
+        target-path = EG_ROGUE_CSI_IN;
+        EG_ROGUE_CSI_IN_LABEL: __overlay__ {
+            port-index = <EG_ROGUE_CSI_PORT>;
+            bus-width = <4>;
+            vc-id = <EG_ROGUE_VC>;
+            remote-endpoint = <EG_ROGUE_SENSOR_OUT>;
+        };
+    };
+    fragment@3 {
+        target-path = EG_ROGUE_CSI_OUT;
+        EG_ROGUE_CSI_OUT_LABEL: __overlay__ {
+            remote-endpoint = <&EG_ROGUE_VI_IN_LABEL>;
+        };
+    };
+    fragment@4 {
+        target-path = EG_ROGUE_VI_IN;
+        EG_ROGUE_VI_IN_LABEL: __overlay__ {
+            port-index = <EG_ROGUE_VI_PORT>;
+            bus-width = <4>;
+            vc-id = <EG_ROGUE_VC>;
+            remote-endpoint = <&EG_ROGUE_CSI_OUT_LABEL>;
+        };
+    };
+    fragment@5 {
+        target-path = EG_ROGUE_MODULE;
+        __overlay__ {
+            pcl_id = "v4l2_sensor";
+            sysfs-device-tree = EG_ROGUE_SYSFS_PATH;
+            proc-device-tree = EG_ROGUE_PROC_PATH;
+            /* TODO: confirm adapter numbering on the running system. */
+            devname = EG_ROGUE_DEVNAME;
+        };
+    };
+};

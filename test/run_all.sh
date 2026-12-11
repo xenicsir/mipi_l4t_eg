@@ -2,8 +2,8 @@
 # Top-level test runner. Runs all 3 phases sequentially:
 #
 #   P0  Matrix coherence check (host), then the TC358746 C <-> Python
-#       equivalence: tc358746_configure.py (shipped to customers who do not
-#       run our driver) must compute exactly what tc358746_calculation.c does.
+#       equivalence: standalone tc358746_configure.py must compute exactly
+#       what the driver's tc358746_calculation.c does.
 #       Verifies eg_config.yaml ↔ hardware.yaml ↔ build outputs.
 #       Output: test/config/test_matrix.py --check
 #
@@ -67,6 +67,7 @@ python3 "$SCRIPT_DIR/config/test_rgb_memory_formats.py"
 python3 "$SCRIPT_DIR/config/test_camera_native_geometry.py"
 python3 "$SCRIPT_DIR/config/test_bsp_vendor_features.py"
 python3 "$SCRIPT_DIR/config/test_l4t_3922.py"
+python3 "$SCRIPT_DIR/config/test_cti_pristine.py"
 python3 "$SCRIPT_DIR/config/test_jetson_io_delivery.py"
 python3 "$SCRIPT_DIR/config/test_dione_gpio_compat.py"
 python3 "$SCRIPT_DIR/config/test_camera_config_helpers.py"

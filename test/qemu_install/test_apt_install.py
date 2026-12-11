@@ -13,7 +13,7 @@ Four states, each proving something the others cannot:
       → apt pulls the 4 Recommends. THE test of the mechanism.
   T2  lists populated, OLDER eg version installed, optional packages absent
       → does an UPGRADE honour Recommends that the old version did not declare?
-        This is the real customer path and was never verified either way.
+        This exercises the package upgrade path.
         (`apt install --reinstall` is known NOT to re-evaluate Recommends;
         an upgrade is a different resolver path.)
   T3  apt lists EMPTY (the state of every freshly flashed board)
@@ -182,8 +182,8 @@ def make_older_deb(entry: Entry) -> str:
     """Repack the real .deb as an older version WITHOUT Recommends/Suggests, and
     without maintainer scripts.
 
-    Mirrors the situation of a customer running a package built before the
-    optional-dependency mechanism existed. The scripts are dropped on purpose:
+    Simulates a system running a package built before the optional-dependency
+    mechanism existed. The scripts are dropped on purpose:
     a postinst that fails under qemu would leave the package half-configured and
     apt would then refuse the upgrade, which would test the harness, not apt.
     """
@@ -343,8 +343,8 @@ def t2_upgrade_from_older(entry: Entry) -> tuple[str, str]:
         # the newly-declared Recommends on upgrade. Recorded as xfail so the
         # answer is captured either way rather than silently assumed.
         return ("xfail:apt_ignores_new_recommends_on_upgrade",
-                detail + " — upgrading customers keep the postinst warning as "
-                "their only signal; 'apt install --fix-policy' retro-installs them")
+                detail + " — systems upgraded from earlier packages receive only "
+                "the postinst warning; 'apt install --fix-policy' retro-installs them")
     if len(pulled) != len(OPTIONAL):
         return "fail", detail + f" (partial: {', '.join(pulled)})"
     if cbh_only_failure(rc):

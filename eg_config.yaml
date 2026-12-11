@@ -396,6 +396,8 @@ versions:
     jetpack: "6.2.2"
     platform_ids: [agx_orin_devkit, orin_nx_nano_devkit, forecr_ornxs, seeed_recomputer_j4012]
     vendors: [generic, forecr, cti, cti_pristine]
+    vendor_carriers:
+      cti_pristine: [hadron_dm]
     standalone:
       forecr: {dsboard_ornxs: true}
       generic: {generic: true}
@@ -473,10 +475,13 @@ versions:
   "39.2":
     jetpack: "7.2"
     platform_ids: [agx_orin_devkit, orin_nx_nano_devkit, forecr_ornxs, seeed_recomputer_j4012]
-    vendors: [generic, forecr]
+    vendors: [generic, forecr, cti_pristine]
+    vendor_carriers:
+      cti_pristine: [rogue_rx]
     standalone:
       forecr: {dsboard_ornxs: true}
       generic: {generic: true}
+      cti_pristine: {rogue_rx: false}
     sources:
       public:
         filename: public_sources.tbz2
@@ -487,6 +492,21 @@ versions:
       sample_fs:
         filename: tegra_linux_sample-root-filesystem_r39.2.0_aarch64.tbz2
         url: https://developer.nvidia.com/downloads/embedded/l4t/r39_release_v2.0/release/tegra_linux_sample-root-filesystem_r39.2.0_aarch64.tbz2
+      cti_pristine:
+        filename: CTI-L4T-ORIN-AGX-39.2.0-V002.tgz
+        url: https://connecttech.com/ftp/Drivers/CTI-L4T-ORIN-AGX-39.2.0-V002.tgz
+        sha256: cd32ed7878bb5c6109d6af502060efb576a96761da5941336b41936fc35302fb
+        bsp_version: ORIN-AGX-39.2.0-V002
+        kernel_package: cti-l4t-kernel
+        oot_package: cti-l4t-kernel-oot-modules
+        package_version: 6.8.12-1021-tegra-39.2.0-CTI-ORIN-AGX-V002-20261015
+      # TODO: source-built CTI support for Rogue-RX. Obtain the source archive
+      # matching this exact binary BSP from CTI, then replace the name
+      # below. No source download URL or confirmed source filename is known.
+      # Enabling this also needs the 39.x extractor/build/defconfig port and
+      # validation; do not add `cti` to vendors merely because an archive exists.
+      # cti:
+      #   filename: REPLACE_WITH_CTI_SOURCE_ARCHIVE_FOR_ORIN_AGX_39_2_0_V002.tgz
     toolchain:
       archive: x-tools.tbz2
       url: https://developer.nvidia.com/downloads/embedded/l4t/r38_release_v2.0/release/x-tools.tbz2
@@ -593,7 +613,7 @@ vendors:
   # overlay Makefiles, (3) #ifdef guards in EG driver/DTSI code (e.g. Y16
   # disabled on eg_ec_mipi since CTI's kernel can't negotiate it).
   cti_pristine:
-    carriers: [hadron_dm]
+    carriers: [hadron_dm, rogue_rx]
     default_carrier: hadron_dm
     pristine_kernel: true
 
@@ -610,6 +630,22 @@ carriers:
     # We don't ship a CTI-specific kernel config, so just reuse NVIDIA's own.
     defconfig: defconfig
     dir_suffix: hadron_dm
+  rogue_rx:
+    defconfig: defconfig
+    dir_suffix: rogue_rx
+    # Draft overlays are delivered for manual integration; retain the boot DT.
+    camera_configuration: manual
+    # Compiled integration drafts; installation does not activate them.
+    camera_overlays:
+      - tegra234-cti-rogue-camera-eg-cams.dtbo
+      - tegra234-cti-rogue-camera-eg-cam0-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam1-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam2-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam3-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam4-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam5-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam6-ec.dtbo
+      - tegra234-cti-rogue-camera-eg-cam7-ec.dtbo
 
 soms:
   t210:
@@ -765,7 +801,7 @@ dtsi_platforms:
 #
 # This is NOT the `enabled` flag below. A camera can be perfectly usable, shipped
 # and listed in the deployment matrix, yet still have no place in generic
-# documentation — a beta delivered to one customer, for instance. The matrix is
+# documentation — a limited-scope beta release, for instance. The matrix is
 # the exhaustive, per-package truth; the README is the stable, generic one.
 # ---------------------------------------------------------------------------
 doc_example_cameras: [Dione, MicroCube, MicroCube640, SmartIR640, Crius1280]
@@ -781,9 +817,9 @@ doc_example_cameras: [Dione, MicroCube, MicroCube640, SmartIR640, Crius1280]
 #   - discontinuous_clk: from DTSI
 #   - modes: list of pixel formats with DT fields + display metadata
 #
-# enabled: false — hide something from the CUSTOMER. Accepted on a camera, on a
-# resolution, and on a mode; **absent means enabled**, so only the exclusions are
-# ever written here and no existing entry needs touching.
+# enabled: false — exclude an entry from published camera and mode listings.
+# Accepted on a camera, resolution, or mode; **absent means enabled**, so only
+# the exclusions are written here and no existing entry needs touching.
 #
 # This is a PRODUCT decision ("not ready to ship yet"), deliberately kept apart
 # from platform_restrictions above, which states a TECHNICAL impossibility

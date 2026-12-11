@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+/*
+ * EngineCore modes for the CTI Rogue eight-input reference layout.
+ * TODO: validate clock, frame timing, polarity and host lane count on the board.
+ * The host-facing lanes describe the adapter output, not the camera input.
+ * Nodes remain disabled until the integration-specific settings are completed.
+ */
+#define EG_ROGUE_MODE(NAME, W, H, TYPE, PHASE, BITS, CLOCK) \
+NAME { \
+    mclk_khz = "24000"; \
+    num_lanes = "4"; \
+    lane_polarity = "0"; \
+    tegra_sinterface = EG_ROGUE_SERIAL; \
+    vc_id = EG_ROGUE_VC_STRING; \
+    phy_mode = "DPHY"; \
+    discontinuous_clk = "no"; \
+    dpcm_enable = "false"; \
+    cil_settletime = "0"; \
+    active_w = W; active_h = H; line_length = W; \
+    mode_type = TYPE; pixel_phase = PHASE; csi_pixel_bit_depth = BITS; \
+    pix_clk_hz = CLOCK; serdes_pix_clk_hz = "1000000000"; \
+    embedded_metadata_height = "0"; \
+    gain_factor = "16"; min_gain_val = "16"; max_gain_val = "170"; \
+    step_gain_val = "1"; default_gain = "16"; \
+    min_hdr_ratio = "1"; max_hdr_ratio = "1"; \
+    framerate_factor = "1000000"; min_framerate = "1000000"; \
+    max_framerate = "60000000"; step_framerate = "1"; default_framerate = "30000000"; \
+    exposure_factor = "1000000"; min_exp_time = "13"; max_exp_time = "683709"; \
+    step_exp_time = "1"; default_exp_time = "2495"; \
+};
+
+#ifndef PRISTINE_KERNEL
+EG_ROGUE_MODE(mode0, "640", "480", "raw", "grey", "16", "100000000")
+EG_ROGUE_MODE(mode1, "640", "480", "rgb", "rgb888", "24", "100000000")
+EG_ROGUE_MODE(mode2, "640", "480", "yuv", "yuyv", "16", "100000000")
+EG_ROGUE_MODE(mode3, "1280", "1024", "raw", "grey", "16", "100000000")
+EG_ROGUE_MODE(mode4, "1280", "1024", "rgb", "rgb888", "24", "133333336")
+EG_ROGUE_MODE(mode5, "1280", "1024", "yuv", "yuyv", "16", "100000000")
+#else
+/* Keep these indices aligned with eg_ec_mipi_src.c's pristine mode table. */
+EG_ROGUE_MODE(mode0, "640", "480", "rgb", "rgb888", "24", "100000000")
+EG_ROGUE_MODE(mode1, "640", "480", "yuv", "yuyv", "16", "100000000")
+EG_ROGUE_MODE(mode2, "1280", "1024", "rgb", "rgb888", "24", "133333336")
+EG_ROGUE_MODE(mode3, "1280", "1024", "yuv", "yuyv", "16", "100000000")
+#endif
+#undef EG_ROGUE_MODE

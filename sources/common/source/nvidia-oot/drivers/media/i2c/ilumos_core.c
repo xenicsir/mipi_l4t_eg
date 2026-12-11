@@ -69,8 +69,8 @@ static unsigned int ilumos_gencp_users;
  * The camera needs more than a second after power-up before it answers. On the
  * usual Jetson carriers its rails are wired to the board supply, so it has been
  * running since t=0 and one attempt always suffices. On a carrier that switches
- * camera power or reset it does not: a customer's board releases camera reset
- * through an I2C GPIO expander at t=1.81 s and the driver probes ~40 ms later.
+ * camera power or reset, probing may start shortly after reset is released
+ * through an I2C GPIO expander, before the camera is ready to respond.
  *
  * The real figure depends on both the carrier and the camera, so it is a device
  * tree property on the camera node rather than a constant:

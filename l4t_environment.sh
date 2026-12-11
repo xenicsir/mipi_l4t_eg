@@ -67,6 +67,13 @@ get_all_vendors() {
 # Get carriers for a specific vendor
 get_carriers_for_vendor() {
     local vendor="$1"
+    local version="${2:-}" carriers
+    if [[ -n "$version" ]]; then
+        if carriers=$($_EGCFG "version.$version.vendor_carriers.$vendor" "$L4T_CONFIG_FILE" 2>/dev/null); then
+            echo "$carriers"
+            return
+        fi
+    fi
     $_EGCFG "vendor.$vendor.carriers" "$L4T_CONFIG_FILE" 2>/dev/null
 }
 
@@ -294,7 +301,7 @@ enumerate_configs() {
                 fi
 
                 for som in $soms; do
-                    local carriers=$(get_carriers_for_vendor "$vendor")
+                    local carriers=$(get_carriers_for_vendor "$vendor" "$version")
                     if [[ -n "$carrier_filter" ]]; then
                         if [[ " $carriers " =~ " $carrier_filter " ]]; then
                             carriers="$carrier_filter"
@@ -313,7 +320,7 @@ enumerate_configs() {
                     continue  # Skip: this version doesn't have SoMs
                 fi
 
-                local carriers=$(get_carriers_for_vendor "$vendor")
+                local carriers=$(get_carriers_for_vendor "$vendor" "$version")
                 if [[ -n "$carrier_filter" ]]; then
                     if [[ " $carriers " =~ " $carrier_filter " ]]; then
                         carriers="$carrier_filter"
@@ -637,6 +644,10 @@ parse_l4t_args() {
     # Set default carrier-board based on vendor
     if [[ -z "$CARRIER_BOARD" ]]; then
         CARRIER_BOARD=$(get_default_carrier "$VENDOR")
+        local version_carriers=$(get_carriers_for_vendor "$VENDOR" "$L4T_VERSION")
+        if [[ ! " $version_carriers " =~ " $CARRIER_BOARD " ]]; then
+            CARRIER_BOARD=${version_carriers%% *}
+        fi
     fi
 
     # Validate carrier-board
@@ -647,7 +658,7 @@ parse_l4t_args() {
     fi
 
     # Validate vendor + carrier-board combination
-    local valid_carriers=$(get_carriers_for_vendor "$VENDOR")
+    local valid_carriers=$(get_carriers_for_vendor "$VENDOR" "$L4T_VERSION")
     if [[ ! " $valid_carriers " =~ " $CARRIER_BOARD " ]]; then
         echo "Error: Vendor '$VENDOR' does not support carrier-board '$CARRIER_BOARD'"
         echo "Supported carrier-boards: $valid_carriers"
@@ -705,6 +716,8 @@ load_version_config() {
     # sources with none). Empty for every other version/vendor.
     VENDOR_ARCHIVE=$($_EGCFG "$src_prefix.$VENDOR.filename" "$L4T_CONFIG_FILE" 2>/dev/null || echo "")
     VENDOR_ARCHIVE_URL=$($_EGCFG "$src_prefix.$VENDOR.url" "$L4T_CONFIG_FILE" 2>/dev/null || echo "")
+    VENDOR_ARCHIVE_SHA256=$($_EGCFG "$src_prefix.$VENDOR.sha256" "$L4T_CONFIG_FILE" 2>/dev/null || echo "")
+    VENDOR_BSP_VERSION=$($_EGCFG "$src_prefix.$VENDOR.bsp_version" "$L4T_CONFIG_FILE" 2>/dev/null || echo "")
 
     # Toolchain
     JETSON_TOOLCHAIN_ARCHIVE=$($_EGCFG "version.$version.toolchain.archive" "$L4T_CONFIG_FILE")
@@ -789,6 +802,12 @@ compute_derived_vars() {
     # can skip/gate the nvidia-oot framework patches accordingly.
     PRISTINE_KERNEL=$(get_vendor_pristine_kernel "$VENDOR")
     export PRISTINE_KERNEL
+    if [[ "$PRISTINE_KERNEL" == "1" && "$STANDALONE_BUILD" == "1" ]]; then
+        echo "Error: a pristine BSP must retain the vendor kernel; --standalone is incompatible." >&2
+        exit 1
+    fi
+    CAMERA_CONFIGURATION=$($_EGCFG "carrier.$CARRIER_BOARD.camera_configuration" "$L4T_CONFIG_FILE" 2>/dev/null)
+    CAMERA_CONFIGURATION=${CAMERA_CONFIGURATION:-automatic}
 
     # Kernel defconfig priority: SoM (32.x) > vendor override > carrier.
     # The vendor override sits between the two so a vendor that builds from its

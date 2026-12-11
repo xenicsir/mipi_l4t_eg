@@ -17,7 +17,7 @@ from test_matrix import generate_matrix
 def package_targets(config):
     for version,cfg in config['versions'].items():
         for vendor in cfg.get('vendors',['generic']):
-            for carrier in config['vendors'][vendor]['carriers']:
+            for carrier in cfg.get('vendor_carriers', {}).get(vendor, config['vendors'][vendor]['carriers']):
                 for som in cfg.get('vendor_soms',{}).get(vendor,['']):
                     suffix=('-'+som) if som else ''
                     if vendor!='generic':suffix+='-'+vendor+'-'+carrier

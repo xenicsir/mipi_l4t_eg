@@ -598,8 +598,8 @@ def verify_generic_docs(cfg, repo_root):
     the reader generalise. Naming anything else there means the document now has
     to be edited every time a product decision changes — and, in practice, means
     a withdrawn product keeps being advertised because nobody remembered the
-    mention. Checked here so it fails at build time rather than in a customer's
-    hands.
+    mention. Check this at build time to prevent outdated product references
+    from reaching the published documentation.
 
     Deliberately independent of the `enabled` flag: a camera can be enabled,
     shipped and listed in the deployment matrix while still having no place in

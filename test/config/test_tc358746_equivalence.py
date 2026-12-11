@@ -2,9 +2,9 @@
 """C ↔ Python equivalence for the TC358746 settings calculation.
 
 We ship two implementations of the same arithmetic: the driver's
-`tc358746_calculation.c`, and the standalone `tc358746_configure.py` given to
-customers who do not run our driver. They must agree exactly, or a customer
-following our own instructions gets a link that does not come up.
+`tc358746_calculation.c` and the standalone `tc358746_configure.py`.
+They must agree exactly so that both configuration paths produce the same
+bridge settings.
 
 This compiles the driver's C for the host -- it needs only DIV_ROUND_UP,
 DIV_ROUND_CLOSEST and BIT, so a few lines of shim replace the kernel headers --

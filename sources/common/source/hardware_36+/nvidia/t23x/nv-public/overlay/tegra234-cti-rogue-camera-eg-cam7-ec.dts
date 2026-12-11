@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+/* INCOMPLETE: see the TODOs in the shared Rogue port and mode DTSIs. */
+/dts-v1/;
+/plugin/;
+
+#define EG_ROGUE_CSI_IN_LABEL eg_rogue_csi_in7
+#define EG_ROGUE_CSI_OUT_LABEL eg_rogue_csi_out7
+#define EG_ROGUE_VI_IN_LABEL eg_rogue_vi_in7
+#define EG_ROGUE_SENSOR &eg_rogue_cam7
+#define EG_ROGUE_SENSOR_OUT &eg_rogue_out7
+#define EG_ROGUE_CSI_IN "/bus@0/host1x@13e00000/nvcsi@15a00000/channel@7/ports/port@0/endpoint@14"
+#define EG_ROGUE_CSI_OUT "/bus@0/host1x@13e00000/nvcsi@15a00000/channel@7/ports/port@1/endpoint@15"
+#define EG_ROGUE_VI_IN "/tegra-capture-vi/ports/port@7/endpoint"
+#define EG_ROGUE_MODULE "/tegra-camera-platform/modules/module7/drivernode0"
+#define EG_ROGUE_SYSFS_PATH "/sys/firmware/devicetree/base/bus@0/i2c@31e0000/tca9544@72/i2c@3/cti_max9296@48/i2c@0/eg_ec@17"
+#define EG_ROGUE_PROC_PATH "/proc/device-tree/bus@0/i2c@31e0000/tca9544@72/i2c@3/cti_max9296@48/i2c@0/eg_ec@17"
+#define EG_ROGUE_DEVNAME "eg_ec 53-0017"
+#define EG_ROGUE_CSI_PORT 0
+#define EG_ROGUE_VI_PORT 0
+#define EG_ROGUE_VC 1
+
+#include "tegra234-cti-rogue-camera-port-eg-ec.dtsi"
+
+/ {
+    overlay-name = "Exosens Cameras for Connect Tech Rogue. CAM7:EC (incomplete)";
+    jetson-header-name = "Jetson AGX CSI Connector";
+    compatible = "nvidia,p3737-0000+p3701-0000", "nvidia,p3737-0000+p3701-0004", "nvidia,p3737-0000+p3701-0005";
+    exosens,integration-status = "incomplete";
+};

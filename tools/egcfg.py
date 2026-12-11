@@ -16,6 +16,7 @@ Queries:
   version.VERS.sources.TYPE.FIELD   e.g. version.35.6.2.sources.public.url
   version.VERS.toolchain.FIELD      e.g. version.35.6.2.toolchain.prefix
   version.VERS.vendor_soms.VENDOR   space-separated SoMs for a version+vendor
+  version.VERS.vendor_carriers.VENDOR  version-specific carrier list (optional)
   version.VERS.sources_by_som.SOM.TYPE.FIELD
   vendor.NAME.carriers              carriers for a vendor
   vendor.NAME.default_carrier       default carrier for a vendor
@@ -26,7 +27,7 @@ Queries:
   carrier.NAME.dir_suffix           dir_suffix for a carrier
   som.NAME.defconfig                defconfig for a SoM
   som.NAME.dir_suffix               dir_suffix for a SoM
-  cameras.enabled                   display names of cameras shipped to customers
+  cameras.enabled                   display names of cameras enabled for delivery
   cameras.disabled                  display names of cameras hidden (enabled: false)
 
 Exit codes: 0 = ok, 1 = key not found or error
@@ -77,6 +78,9 @@ def query(cfg, q):
             # version.VERS.vendors
             if rest == ['vendors']:
                 return ' '.join(v.get('vendors', []))
+            if len(rest) == 2 and rest[0] == 'vendor_carriers':
+                carriers = v.get('vendor_carriers', {}).get(rest[1])
+                return None if carriers is None else ' '.join(carriers)
             # version.VERS.standalone.VENDOR.CARRIER
             if len(rest) == 3 and rest[0] == 'standalone':
                 val = v.get('standalone', {}).get(rest[1], {}).get(rest[2], False)
@@ -123,7 +127,8 @@ def query(cfg, q):
     if parts[0] == 'carrier' and len(parts) == 3:
         name = parts[1]
         field = parts[2]
-        return cfg['carriers'].get(name, {}).get(field, '')
+        value = cfg['carriers'].get(name, {}).get(field, '')
+        return ' '.join(value) if isinstance(value, list) else value
 
     # som.NAME.*
     if parts[0] == 'som' and len(parts) == 3:

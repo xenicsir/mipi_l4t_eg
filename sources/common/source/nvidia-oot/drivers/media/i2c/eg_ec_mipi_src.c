@@ -34,8 +34,8 @@
  * The camera needs more than a second after power-up before it answers. On the
  * usual Jetson carriers its rails are wired to the board supply, so it has been
  * running since t=0 and one attempt always suffices. On a carrier that switches
- * camera power or reset it does not: a customer's board releases camera reset
- * through an I2C GPIO expander at t=1.81 s and the driver probes ~40 ms later.
+ * camera power or reset, probing may start shortly after reset is released
+ * through an I2C GPIO expander, before the camera is ready to respond.
  *
  * The real figure depends on both the carrier and the camera, so it is a device
  * tree property on the camera node rather than a constant:
@@ -808,10 +808,10 @@ static int eg_ec_mipi_probe(struct i2c_client *client,
           * since t=0 and is long ready by the time this probe runs -- which is
           * why a single attempt was enough here for years.
           *
-          * On a carrier that switches camera power or reset, it is not. A
-          * customer's board releases camera reset through an I2C GPIO expander
-          * (tca6408) at t=1.81 s and this driver probes ~40 ms later: the first
-          * transfer cannot succeed, and without a retry the driver never binds.
+          * On a carrier that switches camera power or reset, probing may start
+          * shortly after reset is released through an I2C GPIO expander.
+          * The first transfer can fail while the camera boots, so bounded
+          * retries allow the driver to bind once the camera becomes ready.
           *
           * The wait is bounded and the first attempt is not delayed, so a
           * carrier that powers the camera early pays nothing. When a retry was

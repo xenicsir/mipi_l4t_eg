@@ -246,13 +246,21 @@ if [[ "$VENDOR" == cti* ]]; then
 
    if [[ -n "$VENDOR_ARCHIVE_URL" ]] && [[ ! -f "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE" ]]; then
       update_status "Downloading CTI archive..."
-      wget -q "$VENDOR_ARCHIVE_URL" -O "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE"
+      if ! wget -q "$VENDOR_ARCHIVE_URL" -O "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE.part"; then
+         echo "Error: CTI archive download failed." >&2
+         exit 1
+      fi
+      mv "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE.part" "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE"
    fi
 
    if [[ "$PRISTINE_KERNEL" == "1" ]]; then
       if [[ ! -f "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE" ]]; then
          echo "Error: CTI archive not found: $CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE" >&2
          echo "  (no url configured in eg_config.yaml — place it there manually)" >&2
+         exit 1
+      fi
+      if [[ -n "$VENDOR_ARCHIVE_SHA256" ]] && ! printf '%s  %s\n' "$VENDOR_ARCHIVE_SHA256" "$CTI_ARCHIVE_DIR/$VENDOR_ARCHIVE" | sha256sum --check --status; then
+         echo "Error: CTI BSP archive checksum differs from eg_config.yaml." >&2
          exit 1
       fi
       update_status "Extracting CTI headers..."

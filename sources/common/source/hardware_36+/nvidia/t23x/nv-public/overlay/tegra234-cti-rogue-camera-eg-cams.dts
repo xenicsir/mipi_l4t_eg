@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+/*
+ * CTI Rogue / Rogue-RX: additive EngineCore nodes for the CTI 39.2 V002
+ * eight-input camera Device Tree. Not applicable to the bare-board DTB.
+ * INCOMPLETE: address aliases 0x16/0x17 are placeholders to configure and verify
+ * per input. TODO: finish adapter routing, power/reset and clock configuration.
+ * TODO: other camera families require their own node/mode definitions.
+ * Keep sensors disabled until those checks and the matching port overlay are
+ * complete. This base overlay leaves all existing camera graph links intact.
+ */
+
+/dts-v1/;
+/plugin/;
+
+/ {
+    overlay-name = "Exosens Cameras for Connect Tech Rogue (incomplete)";
+    jetson-header-name = "Jetson AGX CSI Connector";
+    compatible = "nvidia,p3737-0000+p3701-0000", "nvidia,p3737-0000+p3701-0004", "nvidia,p3737-0000+p3701-0005";
+    exosens,integration-status = "incomplete";
+
+    fragment@0 {
+        target-path = "/bus@0/i2c@31e0000/tca9544@72/i2c@0/cti_max9296@48/i2c@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            eg_rogue_cam0: eg_ec@16 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x16>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_g"
+#define EG_ROGUE_VC_STRING "0"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out0: endpoint {
+                            port-index = <6>;
+                            bus-width = <4>;
+                            vc-id = <0>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+            eg_rogue_cam1: eg_ec@17 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x17>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_g"
+#define EG_ROGUE_VC_STRING "1"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out1: endpoint {
+                            port-index = <6>;
+                            bus-width = <4>;
+                            vc-id = <1>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+        };
+    };
+
+    fragment@1 {
+        target-path = "/bus@0/i2c@31e0000/tca9544@72/i2c@1/cti_max9296@48/i2c@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            eg_rogue_cam2: eg_ec@16 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x16>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_e"
+#define EG_ROGUE_VC_STRING "0"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out2: endpoint {
+                            port-index = <4>;
+                            bus-width = <4>;
+                            vc-id = <0>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+            eg_rogue_cam3: eg_ec@17 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x17>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_e"
+#define EG_ROGUE_VC_STRING "1"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out3: endpoint {
+                            port-index = <4>;
+                            bus-width = <4>;
+                            vc-id = <1>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+        };
+    };
+
+    fragment@2 {
+        target-path = "/bus@0/i2c@31e0000/tca9544@72/i2c@2/cti_max9296@48/i2c@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            eg_rogue_cam4: eg_ec@16 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x16>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_c"
+#define EG_ROGUE_VC_STRING "0"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out4: endpoint {
+                            port-index = <2>;
+                            bus-width = <4>;
+                            vc-id = <0>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+            eg_rogue_cam5: eg_ec@17 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x17>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_c"
+#define EG_ROGUE_VC_STRING "1"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out5: endpoint {
+                            port-index = <2>;
+                            bus-width = <4>;
+                            vc-id = <1>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+        };
+    };
+
+    fragment@3 {
+        target-path = "/bus@0/i2c@31e0000/tca9544@72/i2c@3/cti_max9296@48/i2c@0";
+        __overlay__ {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            eg_rogue_cam6: eg_ec@16 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x16>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_a"
+#define EG_ROGUE_VC_STRING "0"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out6: endpoint {
+                            port-index = <0>;
+                            bus-width = <4>;
+                            vc-id = <0>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+            eg_rogue_cam7: eg_ec@17 {
+                compatible = "exosens,eg-ec-mipi";
+                reg = <0x17>;
+                status = "disabled"; /* TODO: enable only after completing this input. */
+                sensor_model = "eg_ec";
+                use_sensor_mode_id = "false";
+                physical_w = "7.680";
+                physical_h = "5.760";
+#define EG_ROGUE_SERIAL "serial_a"
+#define EG_ROGUE_VC_STRING "1"
+#include "tegra234-cti-rogue-camera-ec-modes.dtsi"
+#undef EG_ROGUE_SERIAL
+#undef EG_ROGUE_VC_STRING
+                ports {
+                    #address-cells = <1>;
+                    #size-cells = <0>;
+                    port@0 {
+                        reg = <0>;
+                        eg_rogue_out7: endpoint {
+                            port-index = <0>;
+                            bus-width = <4>;
+                            vc-id = <1>;
+                            /* The per-input overlay supplies remote-endpoint. */
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
