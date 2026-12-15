@@ -722,6 +722,35 @@ Declare a new version only after its sources, build, packaging and applicable
 carrier profiles are ready. Regenerate the deployment matrix and the
 [release qualification plan](../test/RELEASE_VALIDATION.md) from that declaration.
 
+#### Forecr DSBOARD-ORNXS: JetPack 7.2.2 / L4T 39.2.2
+
+The vendor layer was extracted from
+[`forecr_xavier_kernel`, branch `JetPack-7.2.2`](https://github.com/forecr/forecr_xavier_kernel/tree/493bc321c520a8bc6059acfafd050cdb70348d50),
+commit `493bc321c520a8bc6059acfafd050cdb70348d50`. Its kernel-noble changelog
+matches NVIDIA's `6.8.0-1029.30` source package. The NVIDIA R39.2.2
+`public_sources.tbz2` used for comparison has SHA-256
+`5cab0eff33610f0605ebda3e7d9c5deb950a538556cb4cdf198021d48f9897ef`.
+
+The extraction contains 249 files, including the extractor's DTB-copy
+normalization in `Makefile.generic`. The upstream clone is unchanged.
+The three-way merge adds the EG overlays to Forecr's overlay Makefile;
+no manual C or DTS conflict resolution is required.
+
+With the checked-in source layers, build and package this profile with:
+
+```sh
+./l4t_prepare.sh -v 39.2.2 -V forecr -c dsboard_ornxs
+./l4t_copy_sources.sh -v 39.2.2 -V forecr -c dsboard_ornxs
+NPROC=16 ./l4t_make.sh -v 39.2.2 -V forecr -c dsboard_ornxs \
+  --build --gen-package -p <PACKAGE_VERSION> -j 1
+```
+
+This is a standalone EG kernel build using `dsboard_ornx_defconfig`.
+Integration tests use the actual Forecr
+`tegra234-p3768-0000+p3767-0000-nv-dsboard-ornxs.dtb` from the build output.
+Boot, CSI capture on both connectors, and the advertised camera formats
+still require qualification on a DSBOARD-ORNXS running this BSP.
+
 This covers adding support for an entirely new L4T version (e.g., 36.5.0) that is not yet in the build system.
 
 ### Step 1: Update eg_config.yaml

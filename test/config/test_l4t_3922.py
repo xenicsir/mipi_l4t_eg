@@ -11,13 +11,23 @@ ROOT=Path(__file__).resolve().parents[2]
 
 
 class L4T3922Tests(unittest.TestCase):
-    def test_generic_only_configuration(self):
+    def test_generic_and_forecr_configuration(self):
         config=yaml.safe_load((ROOT/'eg_config.yaml').read_text())['versions']['39.2.2']
         self.assertEqual(config['jetpack'],'7.2.2')
-        self.assertEqual(config['vendors'],['generic'])
-        self.assertNotIn('forecr_ornxs',config['platform_ids'])
-        self.assertEqual(set(config['standalone']),{'generic'})
-        self.assertFalse((ROOT/'sources/39.2.2/Linux_for_Tegra_forecr').exists())
+        self.assertEqual(config['vendors'],['generic','forecr'])
+        self.assertIn('forecr_ornxs',config['platform_ids'])
+        self.assertEqual(set(config['standalone']),{'generic','forecr'})
+        self.assertTrue(config['standalone']['forecr']['dsboard_ornxs'])
+        self.assertEqual(config['sources']['forecr']['branch'],'JetPack-7.2.2')
+        self.assertEqual(config['sources']['forecr']['commit'],'493bc321c520a8bc6059acfafd050cdb70348d50')
+
+    def test_forecr_uses_its_own_board_fixture(self):
+        from test_matrix import generate_matrix
+        entries=[e for e in generate_matrix() if e.version=='39.2.2' and e.platform_id=='forecr_ornxs']
+        self.assertEqual(len(entries),1)
+        self.assertEqual(entries[0].vendor,'forecr')
+        self.assertTrue(entries[0].base_dtb.endswith('-nv-dsboard-ornxs.dtb'))
+        self.assertIn('Linux_for_Tegra_forecr_dsboard_ornxs/source/build/',entries[0].base_dtb)
 
     def test_actual_gray8_mapping_does_not_double_native_width(self):
         text=(ROOT/'sources/39.2.2/Linux_for_Tegra/source/gst-egv4l2camera/gstnvv4l2camerasrc.cpp').read_text()

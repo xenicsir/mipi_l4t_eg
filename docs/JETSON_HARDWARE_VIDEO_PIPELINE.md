@@ -7,9 +7,10 @@ The source tree integrates `egv4l2camerasrc` for every declared L4T 35.x,
 35.6.4, 36.4, 36.4.3, 36.4.4, 36.5.0, 36.5.2, 39.2, 39.2.1 and 39.2.2. It is built against each BSP's
 native NVIDIA headers and runtime libraries and included in packages generated
 from those builds. Generic, Forecr and CTI builds use the matching BSP source.
-L4T 39.2.2 currently covers the generic Orin configurations only; Forecr is deferred
-until matching supplier patches are available. Its source/plugin integration does
-not imply target qualification. Historical packages may predate this integration. L4T 32.x is excluded.
+L4T 39.2.2 covers the generic Orin configurations and Forecr DSBOARD-ORNXS,
+using the supplier's JetPack 7.2.2 sources recorded in `eg_config.yaml`.
+Its source/plugin integration does not imply target qualification.
+Historical packages may predate this integration. L4T 32.x is excluded.
 
 Software availability is separate from target qualification. Target checks cover
 Orin Nano 36.4.4/39.2, Forecr 35.6.0/35.6.4, Xavier NX 35.1 and AGX Orin on

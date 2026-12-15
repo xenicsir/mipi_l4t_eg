@@ -60,10 +60,10 @@ class HardwareMatrixTests(unittest.TestCase):
   for version in expected:
    if version.startswith('35.'):
     self.assertEqual(self.g.camera_db['hardware_pipeline']['versions'][version]['unsupported_formats']['xavier_nx'],['Y14'])
- def test_3922_defers_forecr_and_limits_checks_to_actual_target_scope(self):
+ def test_3922_includes_forecr_without_claiming_hardware_validation(self):
   self.assertTrue(self.g.platform_available('orin_nx_nano_devkit','39.2.2'))
-  self.assertFalse(self.g.platform_available('forecr_ornxs','39.2.2'))
-  self.assertFalse(self.g.get_hardware_pipeline('forecr_ornxs','microcube','39.2.2')['available'])
+  self.assertTrue(self.g.platform_available('forecr_ornxs','39.2.2'))
+  self.assertTrue(self.g.get_hardware_pipeline('forecr_ornxs','microcube','39.2.2')['available'])
   for camera in ('ilumos','dione_ir'):
    self.assertEqual(self.g.get_status('orin_nx_nano_devkit',camera,'39.2.2')[0],'tested')
   for platform in ('agx_orin_devkit','seeed_recomputer_j4012','forecr_ornxs'):

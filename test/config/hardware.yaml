@@ -147,6 +147,7 @@ platforms:
     vendor: forecr                          # drives which .deb to use (different package)
     compat: "nvidia,tegra234"
     base_dtb:
+      "39.2.2": {name: tegra234-p3768-0000+p3767-0000-nv-dsboard-ornxs.dtb, dir: versioned_build_dtb}
       "35.3.1": {name: tegra234-p3767-0003-p3768-0000-a0.dtb, dir: versioned_kernel_dtb}
       "35.4.1": {name: tegra234-p3767-0003-p3768-0000-a0.dtb, dir: versioned_kernel_dtb}
       "35.5.0": {name: tegra234-p3767-0003-p3768-0000-a0.dtb, dir: versioned_kernel_dtb}

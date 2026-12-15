@@ -47,7 +47,7 @@ class Entry:
     som: str | None             # t210, t186, or None (Linux_for_Tegra plain)
     compat: str                 # /proc/device-tree/compatible
     base_dtb: str               # absolute path to base DTB
-    base_dtb_dir: str           # "versioned" | "versioned_kernel_dtb" | "auvidea"
+    base_dtb_dir: str           # "versioned" | "versioned_kernel_dtb" | "versioned_build_dtb" | "auvidea"
     dtbo_boot_dir: str          # absolute path to rootfs/boot/ (where DTBOs live)
     dtbo_base_prefix: str
     dtbo_lane_prefix: str
@@ -216,6 +216,14 @@ def generate_matrix() -> Iterator[Entry]:
             elif dtb_dir == "versioned_kernel_dtb":
                 base_dtb_path = os.path.join(REPO_ROOT, version, _lft_dir(hw),
                                              "kernel", "dtb", dtb_name)
+            elif dtb_dir == "versioned_build_dtb":
+                # Forecr's actual board DTB is built with its source layer;
+                # it need not be present in the stock NVIDIA root filesystem.
+                dtb_output = ("build/nvidia-public/devicetree/generic-dtbs"
+                              if int(version.split('.')[0]) >= 39 else
+                              "kernel-devicetree/generic-dts/dtbs")
+                base_dtb_path = os.path.join(REPO_ROOT, version, _lft_dir(hw),
+                                             "source", dtb_output, dtb_name)
             else:
                 base_dtb_path = os.path.join(REPO_ROOT, version, _lft_dir(hw),
                                              "rootfs", "boot", dtb_name)

@@ -28,7 +28,7 @@
 #   agx_orin_devkit    AGX Orin developer kit (35.1+, 36.x)
 #   agx_orin_x230d     Auvidea X230D AGX Orin (35.1+, 36.x)
 #   orin_nx_nano_devkit Orin NX / Nano devkit (35.3.1+, 36.x)
-#   forecr_ornxs       Forecr DSBOARD ORNXS (35.3.1+, 36.x)
+#   forecr_ornxs       Forecr DSBOARD ORNXS (35.3.1+, 36.x, 39.2.x)
 # ---------------------------------------------------------------------------
 versions:
   "32.7.1":
@@ -544,13 +544,13 @@ versions:
       prefix: x-tools/aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-
 
 
-  # Forecr is intentionally deferred until its matching BSP patches are available.
   "39.2.2":
     jetpack: "7.2.2"
-    platform_ids: [agx_orin_devkit, orin_nx_nano_devkit, seeed_recomputer_j4012]
-    vendors: [generic]
+    platform_ids: [agx_orin_devkit, orin_nx_nano_devkit, forecr_ornxs, seeed_recomputer_j4012]
+    vendors: [generic, forecr]
     standalone:
       generic: {generic: true}
+      forecr: {dsboard_ornxs: true}
     sources:
       public:
         filename: public_sources.tbz2
@@ -561,6 +561,10 @@ versions:
       sample_fs:
         filename: Tegra_Linux_Sample-Root-Filesystem_R39.2.2_aarch64.tbz2
         url: https://developer.nvidia.com/downloads/embedded/L4T/r39_Release_v2.2/release/Tegra_Linux_Sample-Root-Filesystem_R39.2.2_aarch64.tbz2
+      forecr:
+        repository: https://github.com/forecr/forecr_xavier_kernel.git
+        branch: JetPack-7.2.2
+        commit: 493bc321c520a8bc6059acfafd050cdb70348d50
     toolchain:
       archive: x-tools.tbz2
       url: https://developer.nvidia.com/downloads/embedded/L4T/r38_Release_v2.0/release/x-tools.tbz2
