@@ -208,9 +208,7 @@ def validate_register_read(check, returncode, text):
     if returncode:
         return False, None
     if check['kind'] == 'ec_integer':
-        match=re.fullmatch(r'\s*(0x[0-9a-fA-F]+)\s+(\d+)\s*',text)
-        if not match or int(match[1],16)!=int(match[2]):return False,None
-        value=int(match[1],16)
+        value = parse_ec_integer(text)
         return value==check['expected'],value
     if check['kind'] == 'integer':
         # egCamCtrl prints address = value; dioneCtrl prints just value.
@@ -229,6 +227,13 @@ def validate_register_read(check, returncode, text):
     return bool(value), value
 
 
+def parse_ec_integer(text):
+    match = re.fullmatch(r'\s*(0x[0-9a-fA-F]+)\s+(\d+)\s*', text)
+    if match and int(match[1], 16) == int(match[2]):
+        return int(match[2])
+    return None
+
+
 def parse_frame_rate(text):
     value = text.strip()
     if not re.fullmatch(r'[+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', value):
@@ -237,6 +242,31 @@ def parse_frame_rate(text):
     if not math.isfinite(rate) or rate <= 0:
         raise ValueError('Camera framerate must be finite and positive')
     return rate
+
+
+def read_enginecore(runner, camera, label, command, *, before=None, parse=parse_ec_integer):
+    """Retry a failed read without changing camera state or accepting a wrong value."""
+    delay = runner.enginecore_control_pause()
+    if before:
+        runner.pause(delay, before)
+    for attempt in range(runner.options.register_read_retries + 1):
+        if attempt:
+            runner.pause(delay, 'before retrying EngineCore register read')
+        record, text = runner.run(label, ['ECSwCtrl', '-i', 'i2c', '-d', camera.device, '-c', command])
+        value = None
+        if record['returncode'] == 0:
+            try:
+                value = parse(text)
+            except ValueError:
+                pass
+        if value is not None:
+            if attempt:
+                runner.event('EngineCore register read succeeded after retry', camera=camera.name,
+                             command=command, attempt=attempt + 1, log=record.get('log'))
+            break
+        runner.event('EngineCore register read failed', camera=camera.name, command=command,
+                     attempt=attempt + 1, response=text.strip(), log=record.get('log'))
+    return record, text, value
 
 
 def timestamp_cadence(values, warmup=1.0):
@@ -624,18 +654,14 @@ cat /proc/sys/kernel/random/boot_id
     def read_frame_rate(self, camera):
         if not camera.enginecore:
             return None
-        self.pause(self.enginecore_control_pause(), 'before EngineCore framerate read')
-        record, text = self.run('framerate-' + camera.key,
-            ['ECSwCtrl', '-i', 'i2c', '-d', camera.device, '-c', 'rf 0x210'])
-        result = dict(key=camera.key, command=record, passed=False)
+        record, text, value = read_enginecore(self, camera, 'framerate-' + camera.key, 'rf 0x210',
+                                             before='before EngineCore framerate read', parse=parse_frame_rate)
+        result = dict(key=camera.key, command=record, passed=value is not None)
         self.fps_reads.append(result)
-        try:
-            if record['returncode']: raise ValueError('ECSwCtrl failed')
-            value = parse_frame_rate(text)
-        except ValueError as error:
+        if value is None:
             self.save()
-            raise RuntimeError(str(error))
-        result.update(passed=True, fps=value)
+            raise RuntimeError('Invalid ECSwCtrl framerate response: ' + repr(text.strip()))
+        result['fps'] = value
         self.fps_targets[camera.key] = value
         self.event('Camera framerate reference', camera=camera.name, fps=value, feature='rf 0x210')
         return value
@@ -731,10 +757,15 @@ cat /proc/sys/kernel/random/boot_id
         result = dict(key=camera.key, camera=camera.name, phase=phase, reads=[], passed=False)
         self.register_results.append(result)
         for check in checks:
-            self.pause(self.enginecore_control_pause() if camera.enginecore else self.options.control_pause, 'before register read')
-            record, text = self.run('%s-%s-register-%s' % (camera.key, phase, check['name']),
-                                    check['command'])
-            passed, value = validate_register_read(check, record['returncode'], text)
+            label = '%s-%s-register-%s' % (camera.key, phase, check['name'])
+            if camera.enginecore:
+                record, _, value = read_enginecore(self, camera, label, check['command'][-1],
+                                                  before='before register read')
+                passed = value == check['expected']
+            else:
+                self.pause(self.options.control_pause, 'before register read')
+                record, text = self.run(label, check['command'])
+                passed, value = validate_register_read(check, record['returncode'], text)
             result['reads'].append(dict(record, name=check['name'], value=value,
                                         expected=check.get('expected'), passed=passed))
             self.save()
@@ -842,15 +873,10 @@ cat /proc/sys/kernel/random/boot_id
             self.pause(self.enginecore_control_pause(), 'before retrying rejected EngineCore control')
 
     def read_ec_format(self, camera):
-        for attempt in range(self.options.recoveries + 1):
-            record, text = self.run('ec-read-format', ['ECSwCtrl', '-i', 'i2c', '-d', camera.device, '-c', 'ru 0x260'])
-            value = re.fullmatch(r'\s*(0x[0-9a-fA-F]+)\s+(\d+)\s*', text)
-            if record.get('returncode', 0) == 0 and value and int(value[1], 16) == int(value[2]) and int(value[2]) in (20,21,22):
-                self.pause(self.enginecore_control_pause(), 'EngineCore format read completed')
-                return int(value[2])
-            self.event('EngineCore format read failed', response=text.strip(), attempt=attempt+1)
-            if attempt < self.options.recoveries:
-                self.pause(self.enginecore_control_pause(), 'before retrying format read')
+        _, text, value = read_enginecore(self, camera, 'ec-read-format', 'ru 0x260')
+        if value in (20, 21, 22):
+            self.pause(self.enginecore_control_pause(), 'EngineCore format read completed')
+            return value
         raise RuntimeError('Cannot read actual EngineCore format: ' + text)
 
     def set_ec_format(self, key, code, reboot=False):
@@ -1254,19 +1280,15 @@ cat /proc/sys/kernel/random/boot_id
             self.save(); return False
         prefix = register_read_plan(camera)[0]['command'][:-2] if not camera.enginecore else None
         def read(address):
-            args = ['ECSwCtrl','-i','i2c','-d',camera.device,'-c','ru '+hex(address)] if camera.enginecore else prefix+['read_reg32',hex(address)]
+            label_read = label + '-pattern-read-' + hex(address)
             if camera.enginecore:
-                for attempt in range(self.options.recoveries+1):
-                    self.pause(self.enginecore_control_pause(), 'before pattern register read')
-                    row,text=self.run(label+'-pattern-read-'+hex(address),args)
-                    match=re.fullmatch(r'\s*(0x[0-9a-fA-F]+)\s+(\d+)\s*',text)
-                    if row.get('returncode',0)==0 and match and int(match[1],16)==int(match[2]):
-                        return int(match[1],16)
-                    self.event('Pattern read failed',camera=camera.name,address=hex(address),
-                               attempt=attempt+1,response=text.strip(),log=row.get('log'))
+                _, text, value = read_enginecore(self, camera, label_read, 'ru ' + hex(address),
+                                                before='before pattern register read')
+                if value is not None:
+                    return value
                 raise RuntimeError('Invalid pattern read: '+text)
             self.pause(self.options.control_pause, 'before pattern register read')
-            row,text=self.run(label+'-pattern-read-'+hex(address),args,check=True)
+            row,text=self.run(label_read,prefix+['read_reg32',hex(address)],check=True)
             match=re.search(r'=\s*(0x[0-9a-fA-F]+)',text) or re.search(r'^\s*(0x[0-9a-fA-F]+)',text,re.M)
             if not match:raise RuntimeError('Invalid pattern read: '+text)
             return int(match[1],16)
@@ -1557,6 +1579,8 @@ def parser():
     p.add_argument('--probe-wait', type=float, default=5)
     p.add_argument('--stream-gap', type=float, default=3)
     p.add_argument('--recoveries', type=int, default=2, help='Maximum camera reboots per failed EngineCore format')
+    p.add_argument('--register-read-retries', type=int, default=1,
+                   help='Additional attempts after an EngineCore register read error (default: 1)')
     p.add_argument('--no-local-display', action='store_true', help='Skip local rendering; retain headless and forwarded-X11 checks')
     p.add_argument('--display', help='Local X11 display; otherwise discover a working local session')
     p.add_argument('--forwarded-display', help='Forwarded X11 DISPLAY; otherwise use the incoming environment')
@@ -1577,6 +1601,8 @@ def main(argv=None):
         p.error('stop-cycles must be 1..1000 and stop-frames 1..10000')
     if args.frames <= 0 or args.forwarded_frames <= 0 or args.timeout <= 0 or args.recoveries < 0 or not 1 <= args.xeneth_reads <= 1000000:
         p.error('frames/timeout must be positive; recoveries must be nonnegative')
+    if args.register_read_retries < 0:
+        p.error('register-read-retries must be nonnegative')
     if min(args.control_pause, args.ec_control_pause, args.boot_wait, args.probe_wait, args.stream_gap) < 0:
         p.error('Delays must be nonnegative')
     if not 0 <= args.fps_tolerance < 1:

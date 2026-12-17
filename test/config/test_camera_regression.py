@@ -344,6 +344,7 @@ class RegressionTests(unittest.TestCase):
         for fail_restore,transient_read in ((False,False),(True,False),(False,True)):
             with self.subTest(fail_restore=fail_restore,transient_read=transient_read), tempfile.TemporaryDirectory() as tmp:
                 runner=self.runner(tmp);runner.pause=Mock()
+                runner.options.recoveries = 0
                 camera=runner.refresh.return_value
                 camera.sysfs=str(Path(tmp)/camera.key);Path(camera.sysfs).mkdir()
                 Path(camera.sysfs,'pixel_format').write_text("'Y16 ' (16-bit Greyscale)")
@@ -391,7 +392,11 @@ class RegressionTests(unittest.TestCase):
                 self.assertEqual(runner.pixel_results[0]['pattern_procedure'],'save_reboot_readback')
                 if transient_read:
                     self.assertTrue(injected)
-                    self.assertTrue(any(c.args[0]=='Pattern read failed' for c in runner.event.call_args_list))
+                    events = [c.args[0] for c in runner.event.call_args_list]
+                    self.assertIn('EngineCore register read failed', events)
+                    self.assertIn('EngineCore register read succeeded after retry', events)
+                    self.assertIn((5, 'before retrying EngineCore register read'),
+                                  [c.args for c in runner.pause.call_args_list])
 
     def test_pattern_read_retry_is_bounded_and_never_writes_unknown_state(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -404,7 +409,7 @@ class RegressionTests(unittest.TestCase):
             runner.ec_control=Mock()
             with patch.object(MODULE.shutil,'which',return_value='/test/checker'):
                 self.assertFalse(runner.test_pixels(camera,group,'failed-read'))
-            self.assertEqual(runner.run.call_count,runner.options.recoveries+1)
+            self.assertEqual(runner.run.call_count, 2)
             runner.ec_control.assert_not_called()
             self.assertEqual(runner.pixel_results[0]['comparisons'],[])
 

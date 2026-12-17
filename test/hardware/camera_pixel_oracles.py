@@ -6,6 +6,8 @@ import struct
 import tempfile
 import numpy as np
 
+from run_camera_regression import read_enginecore
+
 
 def enginecore_rgb(y, cb, cr):
     # Fixed-point coefficients and truncation from the supplied FPGA converter.
@@ -65,24 +67,20 @@ class Controls:
             self.prefix=['dioneCtrl.py','--bus',m[1],'--dev-addr',hex(int(m[2],16))]
 
     def read(self,address):
+        label = self.label + '-read-' + hex(address)
         if self.camera.enginecore:
-            command=['ECSwCtrl','-i','i2c','-d',self.camera.device,'-c','ru '+hex(address)]
-            delay=self.r.enginecore_control_pause()
+            _, text, value = read_enginecore(self.r, self.camera, label, 'ru ' + hex(address),
+                                            before='before reference register read')
+            if value is not None:
+                return value
         else:
-            command=self.prefix+['read_reg32',hex(address)];delay=self.r.options.control_pause
-        attempts=getattr(self.r.options,'recoveries',2)+1 if self.camera.enginecore else 1
-        for attempt in range(attempts):
-            self.r.pause(delay,'before reference register read')
-            row,text=self.r.run(self.label+'-read-'+hex(address),command)
-            if self.camera.enginecore:
-                value=re.fullmatch(r'\s*(0x[0-9a-fA-F]+)\s+(\d+)\s*',text)
-                valid=value and int(value[1],16)==int(value[2])
-            else:
-                value=re.search(r'=\s*(0x[0-9a-fA-F]+)' if self.ilumos else r'^\s*(0x[0-9a-fA-F]+)',text,re.M)
-                valid=bool(value)
-            if row['returncode']==0 and valid:return int(value[1],16)
+            self.r.pause(self.r.options.control_pause, 'before reference register read')
+            row, text = self.r.run(label, self.prefix + ['read_reg32', hex(address)])
+            value = re.search(r'=\s*(0x[0-9a-fA-F]+)' if self.ilumos else r'^\s*(0x[0-9a-fA-F]+)', text, re.M)
+            if row['returncode'] == 0 and value:
+                return int(value[1], 16)
             self.r.event('Reference read failed',camera=self.camera.name,address=hex(address),
-                         attempt=attempt+1,response=text.strip(),log=row.get('log'))
+                         attempt=1,response=text.strip(),log=row.get('log'))
         raise RuntimeError('Invalid register reply after bounded retries: '+text)
 
     def write(self,address,value):

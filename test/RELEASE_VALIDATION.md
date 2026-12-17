@@ -168,6 +168,10 @@ caméra/probe, 3 s avant capture. L'absence de client Xeneth est un échec pour 
 caméras concernées ; `--skip-xeneth` sert uniquement aux comparaisons avec les
 anciennes releases, pas au candidat.
 
+Une lecture EngineCore sans réponse exploitable est retentée une fois après
+la pause EngineCore (5 s par défaut), même avec `--recoveries 0`. Les deux
+tentatives sont journalisées. Une valeur reçue mais inattendue reste un échec.
+
 - `--list-formats-ext` : formats/tailles sans doublons ; `--get-fmt-video` : format,
   dimensions, stride et taille réellement négociés.
 - Vérifier tous les modes **livrés et applicables au BSP/package**. Un mode absent

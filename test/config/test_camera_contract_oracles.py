@@ -146,8 +146,9 @@ class OracleTests(unittest.TestCase):
 
 class RestorationTests(unittest.TestCase):
     def test_reference_reads_retry_errors_with_spacing_and_a_bound(self):
-        r=SimpleNamespace(options=SimpleNamespace(recoveries=2),pause=Mock(),event=Mock(),
-                          enginecore_control_pause=lambda:5)
+        from run_camera_regression import parser
+        options = parser().parse_args(['--output', '/tmp/unused', '--recoveries', '0'])
+        r=SimpleNamespace(options=options,pause=Mock(),event=Mock(),enginecore_control_pause=lambda:5)
         camera=SimpleNamespace(enginecore=True,device='/dev/eg-ec-mipi-10-0016',name='Crius1280')
         r.run=Mock(side_effect=[({'returncode':0},'!-128\n'),({'returncode':0},'0x00000009 9\n')])
         self.assertEqual(Controls(r,camera,'test').read(0x194),9)
@@ -157,7 +158,7 @@ class RestorationTests(unittest.TestCase):
         r.run=Mock(return_value=({'returncode':0},'0x9 8\n'))
         with self.assertRaisesRegex(RuntimeError,'bounded retries'):
             Controls(r,camera,'test').read(0x194)
-        self.assertEqual(r.run.call_count,3)
+        self.assertEqual(r.run.call_count,2)
 
     def test_reference_coverage_requires_every_camera_capability(self):
         from run_camera_regression import Runner
@@ -177,7 +178,7 @@ class RestorationTests(unittest.TestCase):
             folder=Path(tmp)
             initial={0x700:1,0x800:1,0x1000:0,0x4000:2}
             registers=dict(initial);palette={'data':b'\x5a'*3520};before=palette['data']
-            runner=SimpleNamespace(options=SimpleNamespace(control_pause=0),pause=Mock(),save=Mock(),
+            runner=SimpleNamespace(options=SimpleNamespace(control_pause=0,register_read_retries=1),pause=Mock(),save=Mock(),
                 enginecore_control_pause=lambda:0,capture_reference=Mock(side_effect=RuntimeError('capture failed')))
             def command(label,args,**kwargs):
                 words=args[-1].split();op=words[0]

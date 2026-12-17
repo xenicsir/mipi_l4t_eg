@@ -372,7 +372,9 @@ write user settings; iLumos and Dione pattern transactions remain volatile.
 A restoration failure stops the campaign before another format change/save and
 is reported as a failure. EngineCore controls retain their five-second pauses.
 Transient EngineCore read failures are logged and retried within the configured
-recovery limit, with the same pause. An incorrect readback value still fails.
+`--register-read-retries` limit (one retry by default), with the same pause.
+`--recoveries 0` still allows that read retry. A valid reply with an unexpected
+value still fails the relevant check.
 Pattern configuration is restored **before** changing/saving a video format.
 Dione comparisons also save RawMode (`0x81004`) and overlay (`0x81404`),
 then bypass processing and disable overlays to keep the reference independent
