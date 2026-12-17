@@ -146,7 +146,7 @@ int main(void) {
   }
  }
  /* Fixed sensor geometry must not lock runtime grayscale pixel selection. */
- const char *gray_cameras[]={"exosens,ilumos","exosens,microlynx","exosens,titan"};
+ const char *gray_cameras[]={"exosens,ilumos","exosens,microlynx","exosens,ocelot"};
  for(unsigned family=0;family<ARRAY_SIZE(gray_cameras);family++) {
   mcnode.compatible=gray_cameras[family];
   assert(eg_camera_native_resolution(&mcnode));

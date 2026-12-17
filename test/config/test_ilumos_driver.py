@@ -5,7 +5,7 @@ import re
 import subprocess
 import tempfile
 import unittest
-import test_titan_driver as common
+import test_ocelot_driver as common
 
 ROOT = Path(__file__).resolve().parents[2]
 DRIVER = ROOT / 'sources/common/source/nvidia-oot/drivers/media/i2c/ilumos_core.c'
@@ -79,7 +79,7 @@ def camera_shim():
 
 
 def ilumos(text):
-    text = text.replace('TITAN', 'ILUMOS').replace('Titan', 'iLumos').replace('titan', 'ilumos')
+    text = text.replace('OCELOT', 'ILUMOS').replace('Ocelot', 'iLumos').replace('ocelot', 'ilumos')
     for old, new in [('0x500E0010', '0x50000008'), ('0x500E0000', '0x50000000'),
                      ('0x500E0004', '0x50000004'), ('0x500F000C', '0x50000A20'),
                      ('0x500F0000', '0x50000A00')]:

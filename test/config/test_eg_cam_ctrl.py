@@ -27,7 +27,7 @@ class CameraControlTests(unittest.TestCase):
     def test_abi_against_kernel_structs_and_macros(self):
         """Compile the real UAPI declarations, independently of Python's packing."""
         for family, filename in (('ilumos', 'ilumos_core.c'), ('microlynx', 'microlynx_core.c'),
-                                 ('titan', 'titan_core.c')):
+                                 ('ocelot', 'ocelot_core.c')):
             with self.subTest(family=family), tempfile.TemporaryDirectory() as temp:
                 source = (DRIVERS / filename).read_text()
                 prefix = family.upper()
@@ -88,11 +88,11 @@ class CameraControlTests(unittest.TestCase):
                 self.assertEqual(request, camera.ioctl_read_str)
                 addr, length, data = struct.unpack('<II256s', buf)
                 self.assertEqual((addr, length, data), (0x44, 64, b'\0' * 256))
-                buf[8:72] = b'Titan' + b'\xff\0' * 29 + b'\xff'
+                buf[8:72] = b'Ocelot' + b'\xff\0' * 29
                 return 0
             with patch('builtins.open', mock_open()), patch.object(
                     ctrl.fcntl, 'ioctl', side_effect=fake_ioctl):
-                self.assertEqual(camera.read_string(0x44), 'Titan')
+                self.assertEqual(camera.read_string(0x44), 'Ocelot')
             with patch('builtins.open') as opened:
                 for length in (0, -1, camera.string_limit + 1):
                     with self.assertRaises(ValueError):
@@ -125,12 +125,16 @@ class CameraControlTests(unittest.TestCase):
     def test_explicit_device_and_camera_type(self):
         for name in ('/dev/dione-9-000e', '/dev/eg_ec-9-0016', '/dev/eg-ec-mipi-9-0016'):
             with self.assertRaises(ValueError):
-                ctrl.Camera(name, 'titan')
+                ctrl.Camera(name, 'ocelot')
         with self.assertRaises(ValueError):
-            ctrl.Camera('/dev/ilumos-9-0030', 'titan')
+            ctrl.Camera('/dev/ilumos-9-0030', 'ocelot')
         with self.assertRaises(ValueError):
             ctrl.Camera('/dev/my-camera')
-        self.assertEqual(ctrl.Camera('/dev/my-camera', 'titan').camera_type, 'titan')
+        self.assertEqual(ctrl.Camera('/dev/my-camera', 'ocelot').camera_type, 'ocelot')
+        legacy = ctrl.Camera('/dev/titan-9-0030', 'Titan')
+        current = ctrl.Camera('/dev/ocelot-9-0030')
+        self.assertEqual(legacy.camera_type, current.camera_type)
+        self.assertEqual(legacy.ioctl_read_reg, current.ioctl_read_reg)
         with tempfile.TemporaryDirectory() as temp:
             alias = Path(temp) / 'camera'
             alias.symlink_to('/dev/microlynx-9-0051')
@@ -138,12 +142,12 @@ class CameraControlTests(unittest.TestCase):
 
     def test_cli_rejects_bad_arguments_without_io(self):
         cases = [[], ['read_reg32', '0x44'],
-                 ['/dev/titan-9-0030', 'read_reg32', '-1'],
-                 ['/dev/titan-9-0030', 'write_reg32', '0x44', '0x100000000'],
-                 ['/dev/titan-9-0030', 'read_string', '0x44', '0'],
+                 ['/dev/ocelot-9-0030', 'read_reg32', '-1'],
+                 ['/dev/ocelot-9-0030', 'write_reg32', '0x44', '0x100000000'],
+                 ['/dev/ocelot-9-0030', 'read_string', '0x44', '0'],
                  ['/dev/ilumos-9-0030', 'read_string', '0x44', '257'],
-                 ['--camera', 'titan', '/dev/ilumos-9-0030', 'read_reg32', '0x44'],
-                 ['/dev/titan-9-0030', 'read_reg32', '0x44', 'surplus']]
+                 ['--camera', 'ocelot', '/dev/ilumos-9-0030', 'read_reg32', '0x44'],
+                 ['/dev/ocelot-9-0030', 'read_reg32', '0x44', 'surplus']]
         for args in cases:
             with self.subTest(args=args), patch('builtins.open') as opened:
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
@@ -154,15 +158,15 @@ class CameraControlTests(unittest.TestCase):
     def test_cli_output_and_device_binding(self):
         with patch.object(ctrl.Camera, 'read_reg32', return_value=1280), \
                 contextlib.redirect_stdout(io.StringIO()) as output:
-            self.assertEqual(ctrl.main(['/dev/titan-9-0030', 'read_reg32', '0x500E0000']), 0)
+            self.assertEqual(ctrl.main(['/dev/ocelot-9-0030', 'read_reg32', '0x500E0000']), 0)
             self.assertIn('0x00000500  (1280)', output.getvalue())
         with patch.object(ctrl.Camera, 'read_reg32', side_effect=OSError('no camera')), \
                 contextlib.redirect_stderr(io.StringIO()) as output:
-            self.assertEqual(ctrl.main(['/dev/titan-9-0030', 'read_reg32', '0x44']), 1)
+            self.assertEqual(ctrl.main(['/dev/ocelot-9-0030', 'read_reg32', '0x44']), 1)
             self.assertNotIn('Traceback', output.getvalue())
         with patch('code.interact') as interact:
-            self.assertEqual(ctrl.main(['/dev/titan-9-0030']), 0)
-            self.assertEqual(interact.call_args.kwargs['local']['camera'].device, '/dev/titan-9-0030')
+            self.assertEqual(ctrl.main(['/dev/ocelot-9-0030']), 0)
+            self.assertEqual(interact.call_args.kwargs['local']['camera'].device, '/dev/ocelot-9-0030')
 
     def test_installed_layout_and_compatibility_commands(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -183,7 +187,7 @@ class CameraControlTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             dummy = rootfs / 'not-a-camera'
             dummy.touch()
-            result = subprocess.run([sys.executable, str(standalone), '--camera', 'titan',
+            result = subprocess.run([sys.executable, str(standalone), '--camera', 'ocelot',
                                      str(dummy), 'read_reg32', '0x44'],
                                     cwd=temp, capture_output=True)
             self.assertEqual(result.returncode, 1, result.stderr)
@@ -196,7 +200,7 @@ class CameraControlTests(unittest.TestCase):
             with patch.object(legacy._ctrl.Camera, 'read_reg32', return_value=42):
                 self.assertEqual(legacy.read_reg32('/dev/custom', 0x44), 42)
             with self.assertRaises(ValueError):
-                legacy.read_reg32('/dev/titan-9-0030', 0x44)
+                legacy.read_reg32('/dev/ocelot-9-0030', 0x44)
 
 
 if __name__ == '__main__':

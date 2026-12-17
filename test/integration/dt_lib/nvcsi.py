@@ -22,7 +22,7 @@ EXOSENS_SENSOR_PREFIXES = (
     "eg_ec",
     "ilumos",
     "microlynx",
-    "titan",
+    "ocelot",
 )
 
 REFERENCE_SENSOR_PREFIXES = (

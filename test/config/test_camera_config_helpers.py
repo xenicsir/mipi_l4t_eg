@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise live DT availability checks, including stock nodes without status."""
 from pathlib import Path
+import json
 import re
 import subprocess
 import tempfile
@@ -11,6 +12,23 @@ SCRIPT = ROOT / 'sources/common/Linux_for_Tegra/rootfs/usr/bin/eg_dt_camera_conf
 
 
 class LiveNodeTests(unittest.TestCase):
+    def test_ocelot_name_from_current_and_legacy_device_tree(self):
+        getter = SCRIPT.with_name('eg_dt_camera_config_get.sh')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            device_tree = root / 'device-tree'
+            for port, node in enumerate(('ocelot_b@30', 'titan_c@30')):
+                path = device_tree / 'cam_i2cmux' / f'i2c@{port}' / node
+                path.mkdir(parents=True)
+                (path / 'status').write_bytes(b'okay\0')
+
+            script = getter.read_text().replace('/proc/device-tree', str(device_tree))
+            script = script.replace('/sys/bus/i2c/devices', str(root / 'i2c-devices'))
+            output = subprocess.check_output(['bash', '-s', '--', '--json'], text=True, input=script)
+            cameras = json.loads(output)['cameras']
+            self.assertEqual({port: info['type'] for port, info in cameras.items()},
+                             {'port_0': 'Ocelot', 'port_1': 'Ocelot'})
+
     def test_status_defaults_and_multiple_nodes(self):
         source = SCRIPT.read_text()
         function = re.search(r'^_live_node_active\(\) \{.*?^\}', source, re.M | re.S).group()

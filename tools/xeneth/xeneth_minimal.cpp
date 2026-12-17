@@ -49,14 +49,16 @@ int main(int argc, char **argv) {
         std::string command(argv[2]);
         if (command == "probe" && argc == 3) {
             const bool micro = std::string(argv[1]).find("microlynx") != std::string::npos;
-            const bool titan = std::string(argv[1]).find("titan") != std::string::npos;
+            const std::string device(argv[1]);
+            const bool ocelot = device.find("ocelot") != std::string::npos ||
+                                device.find("titan") != std::string::npos;
             for (auto item : {std::make_pair("model", uint64_t(0x44)), std::make_pair("serial", uint64_t(0x144)),
                               std::make_pair("firmware", uint64_t(micro ? 0xb0000000 : 0x10000000))}) {
                 auto data = read(port, codec, item.second, 64);
                 std::cout << item.first << ": " << std::string(data.begin(), std::find_if(data.begin(), data.end(), [](uint8_t n) { return n == 0 || n == 255; })) << '\n';
             }
-            for (auto address : {uint64_t(micro ? 0x500e0008 : titan ? 0x500e0000 : 0x50000000),
-                                 uint64_t(micro ? 0x500e000c : titan ? 0x500e0004 : 0x50000004)}) {
+            for (auto address : {uint64_t(micro ? 0x500e0008 : ocelot ? 0x500e0000 : 0x50000000),
+                                 uint64_t(micro ? 0x500e000c : ocelot ? 0x500e0004 : 0x50000004)}) {
                 auto data = read(port, codec, address, 4);
                 std::cout << "0x" << std::hex << address << " = "; dump(data);
             }

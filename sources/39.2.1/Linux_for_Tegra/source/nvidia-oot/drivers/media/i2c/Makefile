@@ -58,8 +58,8 @@ ilumos-objs := ilumos_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_trans
 obj-m += ilumos.o
 microlynx-objs := microlynx_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o gencp-over-i2c/gencp_client.o
 obj-m += microlynx.o
-titan-objs := titan_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o gencp-over-i2c/gencp_client.o
-obj-m += titan.o
+ocelot-objs := ocelot_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o gencp-over-i2c/gencp_client.o
+obj-m += ocelot.o
 endif
 ifdef PRISTINE_KERNEL
 ccflags-y += -DPRISTINE_KERNEL

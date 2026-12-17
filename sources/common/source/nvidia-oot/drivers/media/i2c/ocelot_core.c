@@ -1,5 +1,5 @@
 /*
- * A V4L2 driver for Exosens titan MIPI IR cameras.
+ * A V4L2 driver for Exosens ocelot MIPI IR cameras.
  *
  * Based on Sony imx219 NVIDIA camera driver
  * Copyright (C) 2026 Exosens
@@ -22,10 +22,10 @@
 
 #include "gencp-over-i2c/libunio.h"
 #include "gencp-over-i2c/gencp_client.h"
-#define PREFIX "titan"
+#define PREFIX "ocelot"
 #include "gencp-over-i2c/liblogger.h"
 
-/* Register map confirmed by Werner (Titan eSW), 2026-10-16.
+/* Register map confirmed by Werner (Ocelot eSW), 2026-10-16.
  * Acquisition uses one register: 0 = STOP, 1 = START; status 1 = active.
  * Mono14 support, timing and CSI byte order still await confirmation.
  */
@@ -39,9 +39,9 @@
 #define REG_PIXEL_FORMAT  0x500E0010
 
 #define PIXEL_FORMAT_MONO16 0x01100007u
-#define PIXEL_FORMAT_MONO14 0x01100025u /* To be confirmed by Titan FW. */
+#define PIXEL_FORMAT_MONO14 0x01100025u /* To be confirmed by Ocelot FW. */
 
-#define TITAN_STR_MAX    256
+#define OCELOT_STR_MAX    256
 
 /* Diagnostic mode keeps register access available when sensor checks fail. */
 static bool allow_probe_failure = true;
@@ -49,73 +49,75 @@ module_param(allow_probe_failure, bool, 0444);
 MODULE_PARM_DESC(allow_probe_failure,
       "Keep register access after sensor check failure (default: true)");
 
-/* Optional boot retry budget inherited from iLumos. Titan boot timing is
+/* Optional boot retry budget inherited from iLumos. Ocelot boot timing is
  * unknown: absent/zero exosens,probe-timeout-ms means a single attempt.
  * Set that DT property on carriers that release camera power/reset late.
  */
-#define TITAN_PROBE_TIMEOUT_MS_DEFAULT  0
-#define TITAN_PROBE_RETRY_MS            200
+#define OCELOT_PROBE_TIMEOUT_MS_DEFAULT  0
+#define OCELOT_PROBE_RETRY_MS            200
 
 /* Attempts to make for a given timeout: always at least one. */
-static unsigned int titan_probe_attempts(struct device *dev)
+static unsigned int ocelot_probe_attempts(struct device *dev)
 {
-   u32 ms = TITAN_PROBE_TIMEOUT_MS_DEFAULT;
+   u32 ms = OCELOT_PROBE_TIMEOUT_MS_DEFAULT;
 
    if (dev->of_node)
       of_property_read_u32(dev->of_node, "exosens,probe-timeout-ms", &ms);
 
-   return ms / TITAN_PROBE_RETRY_MS + 1;
+   return ms / OCELOT_PROBE_RETRY_MS + 1;
 }
 
 /* The GenCP client has module-global buffers and a selected I2C handle.
  * Every transaction, probe, and teardown is serialized by this mutex.
- * The composite titan.ko embeds the library's 1024-byte I2C buffer transport;
+ * The composite ocelot.ko embeds the library's 1024-byte I2C buffer transport;
  * MicroLynx is built separately with its existing 16-byte FIFO transport.
  */
-static DEFINE_MUTEX(titan_gencp_lock);
-static unsigned int titan_gencp_users;
+static DEFINE_MUTEX(ocelot_gencp_lock);
+static unsigned int ocelot_gencp_users;
 
-/* ---- ioctl interface (/dev/titan-<bus>-<addr>) ------------------------- */
+/* ---- ioctl interface (/dev/ocelot-<bus>-<addr>) ------------------------- */
 
 /**
- * struct titan_reg_op - ioctl payload for 32-bit register read/write
+ * struct ocelot_reg_op - ioctl payload for 32-bit register read/write
  * @addr: register address
  * @val:  value written (WRITE_REG) or value returned (READ_REG)
  */
-struct titan_reg_op {
+struct ocelot_reg_op {
    __u32 addr;
    __u32 val;
 };
 
 /**
- * struct titan_str_op - ioctl payload for string read
+ * struct ocelot_str_op - ioctl payload for string read
  * @addr: register address of the string
- * @len:  number of bytes to read (1..TITAN_STR_MAX)
+ * @len:  number of bytes to read (1..OCELOT_STR_MAX)
  * @buf:  buffer filled with the string data on return
  */
-struct titan_str_op {
+struct ocelot_str_op {
    __u32 addr;
    __u32 len;
-   __u8  buf[TITAN_STR_MAX];
+   __u8  buf[OCELOT_STR_MAX];
 };
 
-#define TITAN_IOCTL_MAGIC    'T'
-#define TITAN_IOCTL_READ_REG  _IOWR(TITAN_IOCTL_MAGIC, 1, struct titan_reg_op)
-#define TITAN_IOCTL_WRITE_REG _IOW (TITAN_IOCTL_MAGIC, 2, struct titan_reg_op)
-#define TITAN_IOCTL_READ_STR  _IOWR(TITAN_IOCTL_MAGIC, 3, struct titan_str_op)
+/* Preserve the ioctl numbers used by existing GenCP clients. */
+#define OCELOT_IOCTL_MAGIC    'T'
+#define OCELOT_IOCTL_READ_REG  _IOWR(OCELOT_IOCTL_MAGIC, 1, struct ocelot_reg_op)
+#define OCELOT_IOCTL_WRITE_REG _IOW (OCELOT_IOCTL_MAGIC, 2, struct ocelot_reg_op)
+#define OCELOT_IOCTL_READ_STR  _IOWR(OCELOT_IOCTL_MAGIC, 3, struct ocelot_str_op)
 
-static const struct of_device_id titan_of_match[] = {
-   { .compatible = "exosens,titan", },
+static const struct of_device_id ocelot_of_match[] = {
+   { .compatible = "exosens,ocelot", },
+   { .compatible = "exosens,titan", }, /* Existing device trees. */
    { },
 };
-MODULE_DEVICE_TABLE(of, titan_of_match);
+MODULE_DEVICE_TABLE(of, ocelot_of_match);
 
 enum {
-   TITAN_MODE_1280x1024_RAW16_BE,
-   TITAN_MODE_1280x1024_RAW14,
+   OCELOT_MODE_1280x1024_RAW16_BE,
+   OCELOT_MODE_1280x1024_RAW14,
 };
 
-static const int titan_60fps[] = {
+static const int ocelot_60fps[] = {
    60,
 };
 
@@ -124,17 +126,17 @@ static const int titan_60fps[] = {
  * device tree!
  */
 /* Native sensor geometry; frame rate still requires target qualification. */
-static const struct camera_common_frmfmt titan_frmfmt[] = {
-   {{1280, 1024}, titan_60fps, 1, 0, TITAN_MODE_1280x1024_RAW16_BE},
-   {{1280, 1024}, titan_60fps, 1, 0, TITAN_MODE_1280x1024_RAW14},
+static const struct camera_common_frmfmt ocelot_frmfmt[] = {
+   {{1280, 1024}, ocelot_60fps, 1, 0, OCELOT_MODE_1280x1024_RAW16_BE},
+   {{1280, 1024}, ocelot_60fps, 1, 0, OCELOT_MODE_1280x1024_RAW14},
 };
 
-static int titan_find_frmfmt(u32 width, u32 height)
+static int ocelot_find_frmfmt(u32 width, u32 height)
 {
    u32 i;
 
-   for (i = 0; i < ARRAY_SIZE(titan_frmfmt); i++) {
-      const struct camera_common_frmfmt *fmt = titan_frmfmt + i;
+   for (i = 0; i < ARRAY_SIZE(ocelot_frmfmt); i++) {
+      const struct camera_common_frmfmt *fmt = ocelot_frmfmt + i;
 
       if (fmt->size.width == width && fmt->size.height == height)
          return i;
@@ -153,7 +155,7 @@ static const u32 ctrl_cid_list[] = {
    TEGRA_CAMERA_CID_SENSOR_MODE_ID,
 };
 
-struct titan {
+struct ocelot {
    struct i2c_client    *i2c_client;
    struct v4l2_subdev      *subdev;
    struct camera_common_data  *s_data;
@@ -171,94 +173,94 @@ struct titan {
    u32         native_width;
    u32         native_height;
 
-   /* chardev — /dev/titan-<bus>-<addr> */
+   /* chardev — /dev/ocelot-<bus>-<addr> */
    struct miscdevice miscdev;
    char              miscdev_name[32];
 };
 
-/* Caller holds titan_gencp_lock. Translate GenCP status to Linux errno:
+/* Caller holds ocelot_gencp_lock. Translate GenCP status to Linux errno:
  * ioctl must never return a positive protocol error as apparent success.
  */
-static int titan_gencp_status(u16 status)
+static int ocelot_gencp_status(u16 status)
 {
    return status ? -EIO : 0;
 }
 
-static int titan_read_register(struct titan *priv, u32 reg, u32 *value)
+static int ocelot_read_register(struct ocelot *priv, u32 reg, u32 *value)
 {
    GENCPCLIENT_Select(&priv->io_handle);
    if (!GENCPCLIENT_isSuccesfullyInitialized())
       return -ENOMEM;
-   return titan_gencp_status(GENCPCLIENT_ReadRegister(reg, value));
+   return ocelot_gencp_status(GENCPCLIENT_ReadRegister(reg, value));
 }
 
-static int titan_write_register(struct titan *priv, u32 reg, u32 value)
+static int ocelot_write_register(struct ocelot *priv, u32 reg, u32 value)
 {
    GENCPCLIENT_Select(&priv->io_handle);
    if (!GENCPCLIENT_isSuccesfullyInitialized())
       return -ENOMEM;
-   return titan_gencp_status(GENCPCLIENT_WriteRegister(reg, value));
+   return ocelot_gencp_status(GENCPCLIENT_WriteRegister(reg, value));
 }
 
-static int titan_read_string(struct titan *priv, u32 reg, u8 *buf, u16 len)
+static int ocelot_read_string(struct ocelot *priv, u32 reg, u8 *buf, u16 len)
 {
-   if (!len || len > TITAN_STR_MAX)
+   if (!len || len > OCELOT_STR_MAX)
       return -EINVAL;
    GENCPCLIENT_Select(&priv->io_handle);
    if (!GENCPCLIENT_isSuccesfullyInitialized())
       return -ENOMEM;
-   return titan_gencp_status(GENCPCLIENT_ReadString(reg, buf, len));
+   return ocelot_gencp_status(GENCPCLIENT_ReadString(reg, buf, len));
 }
 
-static void titan_free(struct kref *ref)
+static void ocelot_free(struct kref *ref)
 {
-   struct titan *priv = container_of(ref, struct titan, refcount);
+   struct ocelot *priv = container_of(ref, struct ocelot, refcount);
 
    kfree(priv);
 }
 
-/* Caller holds titan_gencp_lock. Do not free buffers used by another camera. */
-static void titan_gencp_put(struct titan *priv)
+/* Caller holds ocelot_gencp_lock. Do not free buffers used by another camera. */
+static void ocelot_gencp_put(struct ocelot *priv)
 {
    if (priv->gencp_initialized) {
       priv->gencp_initialized = false;
-      if (!--titan_gencp_users)
+      if (!--ocelot_gencp_users)
          GENCPCLIENT_Cleanup();
    }
 }
 
 /* ---- chardev file operations ------------------------------------------ */
 
-static int titan_cdev_open(struct inode *inode, struct file *file)
+static int ocelot_cdev_open(struct inode *inode, struct file *file)
 {
-   struct titan *priv =
-      container_of(file->private_data, struct titan, miscdev);
-   mutex_lock(&titan_gencp_lock);
+   struct ocelot *priv =
+      container_of(file->private_data, struct ocelot, miscdev);
+   mutex_lock(&ocelot_gencp_lock);
    if (!priv->gencp_initialized) {
-      mutex_unlock(&titan_gencp_lock);
+      mutex_unlock(&ocelot_gencp_lock);
       return -ENODEV;
    }
    kref_get(&priv->refcount);
    file->private_data = priv;
-   mutex_unlock(&titan_gencp_lock);
+   mutex_unlock(&ocelot_gencp_lock);
    return 0;
 }
 
-static int titan_cdev_release(struct inode *inode, struct file *file)
+static int ocelot_cdev_release(struct inode *inode, struct file *file)
 {
-   struct titan *priv = file->private_data;
+   struct ocelot *priv = file->private_data;
 
-   kref_put(&priv->refcount, titan_free);
+   kref_put(&priv->refcount, ocelot_free);
    return 0;
 }
 
-static long titan_cdev_ioctl(struct file *file, unsigned int cmd,
+static long ocelot_cdev_ioctl(struct file *file, unsigned int cmd,
                               unsigned long arg)
 {
-   struct titan *priv = file->private_data;
+   struct ocelot *priv = file->private_data;
    int ret = 0;
 
-   mutex_lock(&titan_gencp_lock);
+   mutex_lock(&ocelot_gencp_lock);
    if (!priv->gencp_initialized) {
       ret = -ENODEV;
       goto out;
@@ -271,41 +273,41 @@ static long titan_cdev_ioctl(struct file *file, unsigned int cmd,
    case EG_IOCTL_GENCP_XFER:
       ret = GENCPCLIENT_UserExchange(&priv->io_handle, arg);
       break;
-   case TITAN_IOCTL_READ_REG: {
-      struct titan_reg_op op;
+   case OCELOT_IOCTL_READ_REG: {
+      struct ocelot_reg_op op;
 
       if (copy_from_user(&op, (void __user *)arg, sizeof(op))) {
          ret = -EFAULT;
          break;
       }
-      ret = titan_read_register(priv, op.addr, &op.val);
+      ret = ocelot_read_register(priv, op.addr, &op.val);
       if (ret == 0 && copy_to_user((void __user *)arg, &op, sizeof(op)))
          ret = -EFAULT;
       break;
    }
-   case TITAN_IOCTL_WRITE_REG: {
-      struct titan_reg_op op;
+   case OCELOT_IOCTL_WRITE_REG: {
+      struct ocelot_reg_op op;
 
       if (copy_from_user(&op, (void __user *)arg, sizeof(op))) {
          ret = -EFAULT;
          break;
       }
-      ret = titan_write_register(priv, op.addr, op.val);
+      ret = ocelot_write_register(priv, op.addr, op.val);
       break;
    }
-   case TITAN_IOCTL_READ_STR: {
-      struct titan_str_op op = { 0 };
+   case OCELOT_IOCTL_READ_STR: {
+      struct ocelot_str_op op = { 0 };
 
       if (copy_from_user(&op, (void __user *)arg, sizeof(op))) {
          ret = -EFAULT;
          break;
       }
-      if (!op.len || op.len > TITAN_STR_MAX) {
+      if (!op.len || op.len > OCELOT_STR_MAX) {
          ret = -EINVAL;
          break;
       }
       memset(op.buf, 0, sizeof(op.buf));
-      ret = titan_read_string(priv, op.addr,
+      ret = ocelot_read_string(priv, op.addr,
                                    op.buf, op.len);
       if (ret == 0 && copy_to_user((void __user *)arg, &op, sizeof(op)))
          ret = -EFAULT;
@@ -317,24 +319,24 @@ static long titan_cdev_ioctl(struct file *file, unsigned int cmd,
    }
 
 out:
-   mutex_unlock(&titan_gencp_lock);
+   mutex_unlock(&ocelot_gencp_lock);
    return ret;
 }
 
-static const struct file_operations titan_cdev_fops = {
+static const struct file_operations ocelot_cdev_fops = {
    .owner          = THIS_MODULE,
-   .open           = titan_cdev_open,
-   .release        = titan_cdev_release,
-   .unlocked_ioctl = titan_cdev_ioctl,
+   .open           = ocelot_cdev_open,
+   .release        = ocelot_cdev_release,
+   .unlocked_ioctl = ocelot_cdev_ioctl,
 #ifdef CONFIG_COMPAT
    .compat_ioctl   = compat_ptr_ioctl,
 #endif
 };
 
 /* Pixel format is applied at stream start, with read-back verification.
- * TODO: confirm Titan supports writing PixelFormat while acquisition is off.
+ * TODO: confirm Ocelot supports writing PixelFormat while acquisition is off.
  */
-static int titan_pixfmt_to_reg(u32 v4l2_pixfmt, u32 *reg)
+static int ocelot_pixfmt_to_reg(u32 v4l2_pixfmt, u32 *reg)
 {
    switch (v4l2_pixfmt) {
    case V4L2_PIX_FMT_Y16_BE:
@@ -348,7 +350,7 @@ static int titan_pixfmt_to_reg(u32 v4l2_pixfmt, u32 *reg)
    return -EINVAL;
 }
 
-static const char *titan_pixfmt_name(u32 reg)
+static const char *ocelot_pixfmt_name(u32 reg)
 {
    switch (reg) {
    case PIXEL_FORMAT_MONO14:
@@ -368,30 +370,30 @@ static const char *titan_pixfmt_name(u32 reg)
  * Writing is skipped when the camera is already there, so a stream start that
  * changes nothing costs one read and leaves the camera untouched.
  */
-static int titan_apply_pixel_format(struct titan *priv, u32 want)
+static int ocelot_apply_pixel_format(struct ocelot *priv, u32 want)
 {
    struct device *dev = &priv->i2c_client->dev;
    u32 current_fmt;
    int mode;
    int rc;
 
-   rc = titan_read_register(priv, REG_PIXEL_FORMAT, &current_fmt);
+   rc = ocelot_read_register(priv, REG_PIXEL_FORMAT, &current_fmt);
    if (rc) {
       dev_err(dev, "PIXEL_FORMAT read failed (%d)\n", rc);
       return rc;
    }
 
    if (current_fmt != want) {
-      rc = titan_write_register(priv, REG_PIXEL_FORMAT, want);
+      rc = ocelot_write_register(priv, REG_PIXEL_FORMAT, want);
       if (rc) {
          dev_err(dev, "camera refused PIXEL_FORMAT 0x%08x %s (%d)\n",
-                 want, titan_pixfmt_name(want), rc);
+                 want, ocelot_pixfmt_name(want), rc);
          return rc;
       }
 
       /* Read back rather than trust the write: the status word says the camera
        * accepted the transfer, not that it settled on the value we asked for. */
-      rc = titan_read_register(priv, REG_PIXEL_FORMAT, &current_fmt);
+      rc = ocelot_read_register(priv, REG_PIXEL_FORMAT, &current_fmt);
       if (rc) {
          dev_err(dev, "PIXEL_FORMAT read-back failed (%d)\n", rc);
          return rc;
@@ -403,10 +405,10 @@ static int titan_apply_pixel_format(struct titan *priv, u32 want)
       }
 
       dev_info(dev, "PIXEL_FORMAT set to 0x%08x %s\n",
-               current_fmt, titan_pixfmt_name(current_fmt));
+               current_fmt, ocelot_pixfmt_name(current_fmt));
    }
 
-   strncpy(priv->pixel_format, titan_pixfmt_name(current_fmt),
+   strncpy(priv->pixel_format, ocelot_pixfmt_name(current_fmt),
            sizeof(priv->pixel_format) - 1);
    priv->pixel_format[sizeof(priv->pixel_format) - 1] = '\0';
 
@@ -415,10 +417,10 @@ static int titan_apply_pixel_format(struct titan *priv, u32 want)
    if (!priv->s_data->colorfmt)
       return -EINVAL;
 
-   mode = titan_find_frmfmt(priv->native_width, priv->native_height);
+   mode = ocelot_find_frmfmt(priv->native_width, priv->native_height);
    if (mode >= 0) {
       if (current_fmt == PIXEL_FORMAT_MONO14)
-         mode += TITAN_MODE_1280x1024_RAW14;
+         mode += OCELOT_MODE_1280x1024_RAW14;
       priv->tc_dev->s_data->sensor_mode_id = mode;
       priv->tc_dev->s_data->def_mode       = mode;
    }
@@ -426,7 +428,7 @@ static int titan_apply_pixel_format(struct titan *priv, u32 want)
    return 0;
 }
 
-static int titan_sensor_check(struct titan *priv)
+static int ocelot_sensor_check(struct ocelot *priv)
 {
    struct device *dev = &priv->i2c_client->dev;
    int i, mode, rc;
@@ -441,22 +443,22 @@ static int titan_sensor_check(struct titan *priv)
     * late reset stays visible instead of turning into a silent boot delay.
     */
    {
-      unsigned int attempts = titan_probe_attempts(dev);
+      unsigned int attempts = ocelot_probe_attempts(dev);
       unsigned int attempt;
       rc = -EIO;
 
       for (attempt = 0; attempt < attempts; attempt++) {
-         rc = titan_read_string(priv, REG_FIRW_VER_R,
+         rc = ocelot_read_string(priv, REG_FIRW_VER_R,
                                      buf, sizeof(buf));
          if (rc == 0)
             break;
          if (attempt + 1 < attempts)   /* no wait after the last try */
-            msleep(TITAN_PROBE_RETRY_MS);
+            msleep(OCELOT_PROBE_RETRY_MS);
       }
       if (rc == 0 && attempt)
          dev_warn(dev, "camera answered only after %u ms (%u retries) -- "
                   "it was still booting when the driver probed\n",
-                  attempt * TITAN_PROBE_RETRY_MS, attempt);
+                  attempt * OCELOT_PROBE_RETRY_MS, attempt);
    }
 
    /* FPGA firmware version */
@@ -473,21 +475,21 @@ static int titan_sensor_check(struct titan *priv)
    }
 
    /* Pixel format the camera is currently in. It is only a starting point now:
-    * VIDIOC_S_FMT can change it later, see titan_set_mode(). */
-   if (titan_read_register(priv, REG_PIXEL_FORMAT, &read_data) == 0) {
+    * VIDIOC_S_FMT can change it later, see ocelot_set_mode(). */
+   if (ocelot_read_register(priv, REG_PIXEL_FORMAT, &read_data) == 0) {
       if (read_data == PIXEL_FORMAT_MONO14)
          is_raw14 = true;
       else if (read_data != PIXEL_FORMAT_MONO16)
          dev_warn(dev, "unknown PIXEL_FORMAT 0x%08x, assuming RAW16\n",
                   read_data);
       dev_info(dev, "PIXEL_FORMAT = 0x%08x %s\n", read_data,
-               titan_pixfmt_name(read_data));
+               ocelot_pixfmt_name(read_data));
    } else {
       dev_warn(dev, "PIXEL_FORMAT read failed, assuming RAW16\n");
    }
 
-   if (titan_read_register(priv, REG_IMG_WIDTH_R, &width) == 0) {
-      if (titan_read_register(priv, REG_IMG_HEIGHT_R, &height) == 0) {
+   if (ocelot_read_register(priv, REG_IMG_WIDTH_R, &width) == 0) {
+      if (ocelot_read_register(priv, REG_IMG_HEIGHT_R, &height) == 0) {
       } else {
          dev_err(dev, "Failed to read height\n");
          goto error_exit;
@@ -501,14 +503,14 @@ static int titan_sensor_check(struct titan *priv)
    dev_info(dev, "Frame height = %u px\n", height);
 
 
-   /* titan_frmfmt: index 0 = RAW16_BE, index 1 = RAW14 */
-   mode = titan_find_frmfmt(width, height);
+   /* ocelot_frmfmt: index 0 = RAW16_BE, index 1 = RAW14 */
+   mode = ocelot_find_frmfmt(width, height);
    if (mode < 0) {
       dev_err(dev, "unsupported resolution %ux%u\n", width, height);
       goto error_exit;
    }
    if (is_raw14)
-      mode += TITAN_MODE_1280x1024_RAW14;
+      mode += OCELOT_MODE_1280x1024_RAW14;
 
    priv->tc_dev->s_data->sensor_mode_id = mode;
    priv->tc_dev->s_data->def_mode       = mode;
@@ -534,7 +536,7 @@ static int titan_sensor_check(struct titan *priv)
    }
 
    strncpy(priv->pixel_format,
-           titan_pixfmt_name(is_raw14 ? PIXEL_FORMAT_MONO14
+           ocelot_pixfmt_name(is_raw14 ? PIXEL_FORMAT_MONO14
                                        : PIXEL_FORMAT_MONO16),
            sizeof(priv->pixel_format) - 1);
    priv->pixel_format[sizeof(priv->pixel_format) - 1] = '\0';
@@ -545,7 +547,7 @@ static int titan_sensor_check(struct titan *priv)
    priv->native_height = height;
 
    /* Model name */
-   if (titan_read_string(priv, REG_MODEL_NAME_R,
+   if (ocelot_read_string(priv, REG_MODEL_NAME_R,
                                 (u8 *)priv->model, sizeof(priv->model)) == 0) {
       for (i = sizeof(priv->model) - 1; i >= 0 &&
             (priv->model[i] == (char)0xff || priv->model[i] == '\0'); i--)
@@ -558,7 +560,7 @@ static int titan_sensor_check(struct titan *priv)
    priv->model[sizeof(priv->model) - 1] = '\0';
 
    /* Serial number */
-   if (titan_read_string(priv, REG_SERIAL_R,
+   if (ocelot_read_string(priv, REG_SERIAL_R,
                                 (u8 *)priv->serial_number,
                                 sizeof(priv->serial_number)) == 0) {
       for (i = sizeof(priv->serial_number) - 1; i >= 0 &&
@@ -574,17 +576,17 @@ static int titan_sensor_check(struct titan *priv)
 
    // Stop the video streaming by default
    dev_dbg(dev, "%s Stop streaming\n", __func__);
-   return titan_write_register(priv, REG_ACQ_START_W, 0);
+   return ocelot_write_register(priv, REG_ACQ_START_W, 0);
 
 error_exit:
    dev_err(dev, "sensor validation failed\n");
    return -EIO;
 }
 
-/* Caller holds titan_gencp_lock. Transport resources must remain available
+/* Caller holds ocelot_gencp_lock. Transport resources must remain available
  * for diagnostic ioctls even when no camera answers the sensor checks.
  */
-static int titan_probe_sensor(struct titan *priv)
+static int ocelot_probe_sensor(struct ocelot *priv)
 {
    struct device *dev = &priv->i2c_client->dev;
    struct camera_common_data *s_data = priv->s_data;
@@ -594,7 +596,7 @@ static int titan_probe_sensor(struct titan *priv)
    if (!GENCPCLIENT_isSuccesfullyInitialized())
       return -ENOMEM;
 
-   err = titan_sensor_check(priv);
+   err = ocelot_sensor_check(priv);
    if (!err || !allow_probe_failure)
       return err;
 
@@ -606,8 +608,8 @@ static int titan_probe_sensor(struct titan *priv)
    priv->serial_number[0] = '\0';
    priv->firmware_version[0] = '\0';
    strncpy(priv->pixel_format, "unverified", sizeof(priv->pixel_format));
-   s_data->sensor_mode_id = TITAN_MODE_1280x1024_RAW16_BE;
-   s_data->def_mode = TITAN_MODE_1280x1024_RAW16_BE;
+   s_data->sensor_mode_id = OCELOT_MODE_1280x1024_RAW16_BE;
+   s_data->def_mode = OCELOT_MODE_1280x1024_RAW16_BE;
    s_data->def_width = s_data->fmt_width = priv->native_width;
    s_data->def_height = s_data->fmt_height = priv->native_height;
    s_data->colorfmt = camera_common_find_pixelfmt(V4L2_PIX_FMT_Y16_BE);
@@ -619,7 +621,7 @@ static int titan_probe_sensor(struct titan *priv)
    return 0;
 }
 
-static int titan_set_group_hold(struct tegracam_device *tc_dev, bool val)
+static int ocelot_set_group_hold(struct tegracam_device *tc_dev, bool val)
 {
    /* group hold is not supported */
    dev_dbg(tc_dev->dev, "%s val=%d\n", __func__, val);
@@ -627,37 +629,37 @@ static int titan_set_group_hold(struct tegracam_device *tc_dev, bool val)
 }
 
 #if LINUX_VERSION_CODE > KERNEL_VERSION(5,15,0)
-static int titan_set_gain(struct tegracam_device *tc_dev, s64 val)
+static int ocelot_set_gain(struct tegracam_device *tc_dev, s64 val)
 {
    dev_dbg(tc_dev->dev, "%s val=%lld\n", __func__, val);
    return 0;
 }
 
-static int titan_set_frame_rate(struct tegracam_device *tc_dev, s64 val)
+static int ocelot_set_frame_rate(struct tegracam_device *tc_dev, s64 val)
 {
    dev_dbg(tc_dev->dev, "%s val=%lld\n", __func__, val);
    return 0;
 }
 
-static int titan_set_exposure(struct tegracam_device *tc_dev, s64 val)
+static int ocelot_set_exposure(struct tegracam_device *tc_dev, s64 val)
 {
    dev_dbg(tc_dev->dev, "%s val=%lld\n", __func__, val);
    return 0;
 }
 #endif
 
-static struct tegracam_ctrl_ops titan_ctrl_ops = {
+static struct tegracam_ctrl_ops ocelot_ctrl_ops = {
    .numctrls = ARRAY_SIZE(ctrl_cid_list),
    .ctrl_cid_list = ctrl_cid_list,
 #if LINUX_VERSION_CODE > KERNEL_VERSION(5,15,0)
-   .set_gain = titan_set_gain,
-   .set_exposure = titan_set_exposure,
-   .set_frame_rate = titan_set_frame_rate,
+   .set_gain = ocelot_set_gain,
+   .set_exposure = ocelot_set_exposure,
+   .set_frame_rate = ocelot_set_frame_rate,
 #endif
-   .set_group_hold = titan_set_group_hold,
+   .set_group_hold = ocelot_set_group_hold,
 };
 
-static int titan_power_on(struct camera_common_data *s_data)
+static int ocelot_power_on(struct camera_common_data *s_data)
 {
    /* Power is not managed here */
    struct device *dev = s_data->dev;
@@ -665,7 +667,7 @@ static int titan_power_on(struct camera_common_data *s_data)
    return 0;
 }
 
-static int titan_power_off(struct camera_common_data *s_data)
+static int ocelot_power_off(struct camera_common_data *s_data)
 {
    /* Power is not managed here */
    struct device *dev = s_data->dev;
@@ -673,21 +675,21 @@ static int titan_power_off(struct camera_common_data *s_data)
    return 0;
 }
 
-static int titan_power_put(struct tegracam_device *tc_dev)
+static int ocelot_power_put(struct tegracam_device *tc_dev)
 {
    /* Power is not managed here */
    dev_dbg(tc_dev->dev, "%s\n", __func__);
    return 0;
 }
 
-static int titan_power_get(struct tegracam_device *tc_dev)
+static int ocelot_power_get(struct tegracam_device *tc_dev)
 {
    /* Power is not managed here */
    dev_dbg(tc_dev->dev, "%s\n", __func__);
    return 0;
 }
 
-static struct camera_common_pdata *titan_parse_dt(
+static struct camera_common_pdata *ocelot_parse_dt(
       struct tegracam_device *tc_dev)
 {
    struct device *dev = tc_dev->dev;
@@ -698,7 +700,7 @@ static struct camera_common_pdata *titan_parse_dt(
    if (!np)
       return NULL;
 
-   match = of_match_device(titan_of_match, dev);
+   match = of_match_device(ocelot_of_match, dev);
    if (!match) {
       dev_err(dev, "Failed to find matching dt id\n");
       return NULL;
@@ -726,9 +728,9 @@ static struct camera_common_pdata *titan_parse_dt(
  * s_data->colorfmt is what V4L2 negotiated (camera_common_s_fmt() resolves it
  * from the mbus code), so it is the request, not the camera's current state.
  */
-static int titan_set_mode(struct tegracam_device *tc_dev)
+static int ocelot_set_mode(struct tegracam_device *tc_dev)
 {
-   struct titan *priv = tegracam_get_privdata(tc_dev);
+   struct ocelot *priv = tegracam_get_privdata(tc_dev);
    struct camera_common_data *s_data = tc_dev->s_data;
    u32 want;
 
@@ -737,7 +739,7 @@ static int titan_set_mode(struct tegracam_device *tc_dev)
    if (!s_data->colorfmt)
       return 0;
 
-   if (titan_pixfmt_to_reg(s_data->colorfmt->pix_fmt, &want)) {
+   if (ocelot_pixfmt_to_reg(s_data->colorfmt->pix_fmt, &want)) {
       /* Not reachable through V4L2: ENUM_FMT only offers what the DT modes
        * declare, and those are Y16-BE and Y14. Leave the camera alone rather
        * than guess. */
@@ -750,63 +752,63 @@ static int titan_set_mode(struct tegracam_device *tc_dev)
    {
       int rc;
 
-      mutex_lock(&titan_gencp_lock);
-      rc = priv->gencp_initialized ? titan_apply_pixel_format(priv, want) : -ENODEV;
-      mutex_unlock(&titan_gencp_lock);
+      mutex_lock(&ocelot_gencp_lock);
+      rc = priv->gencp_initialized ? ocelot_apply_pixel_format(priv, want) : -ENODEV;
+      mutex_unlock(&ocelot_gencp_lock);
       return rc;
    }
 }
 
-static int titan_start_streaming(struct tegracam_device *tc_dev)
+static int ocelot_start_streaming(struct tegracam_device *tc_dev)
 {
-   struct titan *priv = tegracam_get_privdata(tc_dev);
+   struct ocelot *priv = tegracam_get_privdata(tc_dev);
    u32 status;
    int rc;
 
-   mutex_lock(&titan_gencp_lock);
+   mutex_lock(&ocelot_gencp_lock);
    if (!priv->gencp_initialized) {
       rc = -ENODEV;
    } else {
-      rc = titan_read_register(priv, REG_ACQ_STATUS_R, &status);
+      rc = ocelot_read_register(priv, REG_ACQ_STATUS_R, &status);
       if (!rc && status != 1)
-         rc = titan_write_register(priv, REG_ACQ_START_W, 1);
+         rc = ocelot_write_register(priv, REG_ACQ_START_W, 1);
    }
-   mutex_unlock(&titan_gencp_lock);
+   mutex_unlock(&ocelot_gencp_lock);
    return rc;
 }
 
-static int titan_stop_streaming(struct tegracam_device *tc_dev)
+static int ocelot_stop_streaming(struct tegracam_device *tc_dev)
 {
-   struct titan *priv = tegracam_get_privdata(tc_dev);
+   struct ocelot *priv = tegracam_get_privdata(tc_dev);
    int rc;
 
-   mutex_lock(&titan_gencp_lock);
-   rc = priv->gencp_initialized ? titan_write_register(priv, REG_ACQ_START_W, 0)
+   mutex_lock(&ocelot_gencp_lock);
+   rc = priv->gencp_initialized ? ocelot_write_register(priv, REG_ACQ_START_W, 0)
                               : -ENODEV;
-   mutex_unlock(&titan_gencp_lock);
+   mutex_unlock(&ocelot_gencp_lock);
    /* Let VI finish the last DMA before teardown, as in iLumos. */
    msleep(50);
    return rc;
 }
 
-static struct camera_common_sensor_ops titan_common_ops = {
-   .numfrmfmts = ARRAY_SIZE(titan_frmfmt),
-   .frmfmt_table = titan_frmfmt,
-   .power_on = titan_power_on,
-   .power_off = titan_power_off,
-   .parse_dt = titan_parse_dt,
-   .power_get = titan_power_get,
-   .power_put = titan_power_put,
-   .set_mode = titan_set_mode,
-   .start_streaming = titan_start_streaming,
-   .stop_streaming = titan_stop_streaming,
+static struct camera_common_sensor_ops ocelot_common_ops = {
+   .numfrmfmts = ARRAY_SIZE(ocelot_frmfmt),
+   .frmfmt_table = ocelot_frmfmt,
+   .power_on = ocelot_power_on,
+   .power_off = ocelot_power_off,
+   .parse_dt = ocelot_parse_dt,
+   .power_get = ocelot_power_get,
+   .power_put = ocelot_power_put,
+   .set_mode = ocelot_set_mode,
+   .start_streaming = ocelot_start_streaming,
+   .stop_streaming = ocelot_stop_streaming,
 };
 
 static ssize_t model_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    struct camera_common_data *s_data = to_camera_common_data(dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    return scnprintf(buf, PAGE_SIZE, "%s\n", priv->model);
 }
@@ -816,7 +818,7 @@ static ssize_t serial_number_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    struct camera_common_data *s_data = to_camera_common_data(dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    return scnprintf(buf, PAGE_SIZE, "%s\n", priv->serial_number);
 }
@@ -826,7 +828,7 @@ static ssize_t resolution_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    struct camera_common_data *s_data = to_camera_common_data(dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    return scnprintf(buf, PAGE_SIZE, "%ux%u\n",
          priv->native_width, priv->native_height);
@@ -837,7 +839,7 @@ static ssize_t pixel_format_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    struct camera_common_data *s_data = to_camera_common_data(dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    return scnprintf(buf, PAGE_SIZE, "%s\n", priv->pixel_format);
 }
@@ -848,8 +850,8 @@ static ssize_t pixel_formats_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    return scnprintf(buf, PAGE_SIZE, "%s\n%s\n",
-         titan_pixfmt_name(PIXEL_FORMAT_MONO16),
-         titan_pixfmt_name(PIXEL_FORMAT_MONO14));
+         ocelot_pixfmt_name(PIXEL_FORMAT_MONO16),
+         ocelot_pixfmt_name(PIXEL_FORMAT_MONO14));
 }
 static DEVICE_ATTR_RO(pixel_formats);
 
@@ -857,50 +859,50 @@ static ssize_t firmware_version_show(struct device *dev,
       struct device_attribute *attr, char *buf)
 {
    struct camera_common_data *s_data = to_camera_common_data(dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    return scnprintf(buf, PAGE_SIZE, "%s\n", priv->firmware_version);
 }
 static DEVICE_ATTR_RO(firmware_version);
 
-static int titan_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
+static int ocelot_open(struct v4l2_subdev *sd, struct v4l2_subdev_fh *fh)
 {
    return 0;
 }
 
-static const struct v4l2_subdev_internal_ops titan_subdev_internal_ops = {
-   .open = titan_open,
+static const struct v4l2_subdev_internal_ops ocelot_subdev_internal_ops = {
+   .open = ocelot_open,
 };
 
 /*
- * Titan uses GenCP-over-I2C through priv->io_handle, never
+ * Ocelot uses GenCP-over-I2C through priv->io_handle, never
  * regmap_read/write. This config only exists so tegracam_core's
  * devm_regmap_init_i2c() has a non-NULL config to work with on stock
  * NVIDIA/vendor kernels that don't carry the EG NULL-config guard.
  */
-static const struct regmap_config titan_dummy_regmap_config = {
+static const struct regmap_config ocelot_dummy_regmap_config = {
    .reg_bits = 8,
    .val_bits = 8,
 };
 
 #if defined(NV_I2C_DRIVER_STRUCT_PROBE_WITHOUT_I2C_DEVICE_ID_ARG) /* Linux 6.3 */
-static int titan_probe(struct i2c_client *client)
+static int ocelot_probe(struct i2c_client *client)
 #else
-static int titan_probe(struct i2c_client *client,
+static int ocelot_probe(struct i2c_client *client,
       const struct i2c_device_id *id)
 #endif
 {
    struct device *dev = &client->dev;
    struct tegracam_device *tc_dev;
-   struct titan *priv;
+   struct ocelot *priv;
    int err;
 
-   dev_info(dev, "probing v4l2 titan sensor at addr 0x%0x\n", client->addr);
+   dev_info(dev, "probing v4l2 ocelot sensor at addr 0x%0x\n", client->addr);
 
    if (!IS_ENABLED(CONFIG_OF) || !client->dev.of_node)
       return -EINVAL;
 
-   priv = kzalloc(sizeof(struct titan), GFP_KERNEL);
+   priv = kzalloc(sizeof(struct ocelot), GFP_KERNEL);
    if (!priv)
       return -ENOMEM;
 
@@ -908,22 +910,22 @@ static int titan_probe(struct i2c_client *client,
 
    tc_dev = devm_kzalloc(dev, sizeof(struct tegracam_device), GFP_KERNEL);
    if (!tc_dev) {
-      kref_put(&priv->refcount, titan_free);
+      kref_put(&priv->refcount, ocelot_free);
       return -ENOMEM;
    }
 
    priv->i2c_client = tc_dev->client = client;
    tc_dev->dev = dev;
-   strncpy(tc_dev->name, "titan", sizeof(tc_dev->name));
-   tc_dev->dev_regmap_config = &titan_dummy_regmap_config;
-   tc_dev->sensor_ops = &titan_common_ops;
-   tc_dev->v4l2sd_internal_ops = &titan_subdev_internal_ops;
-   tc_dev->tcctrl_ops = &titan_ctrl_ops;
+   strncpy(tc_dev->name, "ocelot", sizeof(tc_dev->name));
+   tc_dev->dev_regmap_config = &ocelot_dummy_regmap_config;
+   tc_dev->sensor_ops = &ocelot_common_ops;
+   tc_dev->v4l2sd_internal_ops = &ocelot_subdev_internal_ops;
+   tc_dev->tcctrl_ops = &ocelot_ctrl_ops;
 
    err = tegracam_device_register(tc_dev);
    if (err) {
       dev_err(dev, "tegra camera driver registration failed\n");
-      kref_put(&priv->refcount, titan_free);
+      kref_put(&priv->refcount, ocelot_free);
       return err;
    }
 
@@ -935,33 +937,33 @@ static int titan_probe(struct i2c_client *client,
    /* Initialize sensor and check GenCP communication */
    priv->io_handle.client = client;
    GENCPCLIENT_Configure(&priv->io_handle, 1024);
-   mutex_lock(&titan_gencp_lock);
-   /* Init allocates global buffers: only once while at least one Titan exists.
+   mutex_lock(&ocelot_gencp_lock);
+   /* Init allocates global buffers: only once while at least one Ocelot exists.
     * Select restores the handle before each subsequent transaction.
     */
-   if (!titan_gencp_users)
+   if (!ocelot_gencp_users)
       GENCPCLIENT_Init(&priv->io_handle);
    priv->gencp_initialized = true;
-   titan_gencp_users++;
-   err = titan_probe_sensor(priv);
+   ocelot_gencp_users++;
+   err = ocelot_probe_sensor(priv);
    if (err)
-      titan_gencp_put(priv);
-   mutex_unlock(&titan_gencp_lock);
+      ocelot_gencp_put(priv);
+   mutex_unlock(&ocelot_gencp_lock);
    if (err) {
       dev_err(dev, "sensor check failed\n");
       tegracam_device_unregister(tc_dev);
-      kref_put(&priv->refcount, titan_free);
+      kref_put(&priv->refcount, ocelot_free);
       return err;
    }
 
    err = tegracam_v4l2subdev_register(tc_dev, true);
    if (err) {
       dev_err(dev, "tegra camera subdev registration failed\n");
-      mutex_lock(&titan_gencp_lock);
-      titan_gencp_put(priv);
-      mutex_unlock(&titan_gencp_lock);
+      mutex_lock(&ocelot_gencp_lock);
+      ocelot_gencp_put(priv);
+      mutex_unlock(&ocelot_gencp_lock);
       tegracam_device_unregister(tc_dev);
-      kref_put(&priv->refcount, titan_free);
+      kref_put(&priv->refcount, ocelot_free);
       return err;
    }
 
@@ -974,10 +976,10 @@ static int titan_probe(struct i2c_client *client,
 
    /* Register chardev for userspace register access */
    snprintf(priv->miscdev_name, sizeof(priv->miscdev_name),
-            "titan-%d-%04x", client->adapter->nr, client->addr);
+            "ocelot-%d-%04x", client->adapter->nr, client->addr);
    priv->miscdev.minor  = MISC_DYNAMIC_MINOR;
    priv->miscdev.name   = priv->miscdev_name;
-   priv->miscdev.fops   = &titan_cdev_fops;
+   priv->miscdev.fops   = &ocelot_cdev_fops;
    priv->miscdev.parent = dev;
    if (misc_register(&priv->miscdev)) {
       dev_warn(dev, "failed to register chardev; egCamCtrl.py will not work\n");
@@ -990,14 +992,14 @@ static int titan_probe(struct i2c_client *client,
 }
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6,1,1)
-static int titan_remove(struct i2c_client *client)
+static int ocelot_remove(struct i2c_client *client)
 #else
-static void titan_remove(struct i2c_client *client)
+static void ocelot_remove(struct i2c_client *client)
 #endif
 {
    struct device *dev = &client->dev;
    struct camera_common_data *s_data = to_camera_common_data(&client->dev);
-   struct titan *priv = (struct titan *)s_data->priv;
+   struct ocelot *priv = (struct ocelot *)s_data->priv;
 
    if (priv->misc_registered)
       misc_deregister(&priv->miscdev);
@@ -1012,37 +1014,38 @@ static void titan_remove(struct i2c_client *client)
    tegracam_v4l2subdev_unregister(priv->tc_dev);
    tegracam_device_unregister(priv->tc_dev);
 
-   mutex_lock(&titan_gencp_lock);
-   titan_gencp_put(priv);
-   mutex_unlock(&titan_gencp_lock);
-   kref_put(&priv->refcount, titan_free);
+   mutex_lock(&ocelot_gencp_lock);
+   ocelot_gencp_put(priv);
+   mutex_unlock(&ocelot_gencp_lock);
+   kref_put(&priv->refcount, ocelot_free);
 
-   dev_info(dev, "Removed titan device\n");
+   dev_info(dev, "Removed ocelot device\n");
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6,1,1)
    return 0;
 #endif
 }
 
-static const struct i2c_device_id titan_id[] = {
-   { "titan", 0 },
+static const struct i2c_device_id ocelot_id[] = {
+   { "ocelot", 0 },
+   { "titan", 0 }, /* Existing I2C modaliases. */
    { }
 };
-MODULE_DEVICE_TABLE(i2c, titan_id);
+MODULE_DEVICE_TABLE(i2c, ocelot_id);
 
-static struct i2c_driver titan_i2c_driver = {
+static struct i2c_driver ocelot_i2c_driver = {
    .driver = {
-      .name = "titan",
+      .name = "ocelot",
       .owner = THIS_MODULE,
-      .of_match_table = of_match_ptr(titan_of_match),
+      .of_match_table = of_match_ptr(ocelot_of_match),
    },
-   .probe = titan_probe,
-   .remove = titan_remove,
-   .id_table = titan_id,
+   .probe = ocelot_probe,
+   .remove = ocelot_remove,
+   .id_table = ocelot_id,
 };
-module_i2c_driver(titan_i2c_driver);
+module_i2c_driver(ocelot_i2c_driver);
 
 MODULE_AUTHOR("Exosens");
-MODULE_DESCRIPTION("Exosens MIPI camera I2C driver for Titan cameras");
+MODULE_DESCRIPTION("Exosens MIPI camera I2C driver for Ocelot cameras");
 MODULE_LICENSE("GPL v2");
 MODULE_VERSION("1.0");

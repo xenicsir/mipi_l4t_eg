@@ -163,6 +163,11 @@ def streaming_command(tool, group, frames, folder, raw=None):
     return args
 
 
+def camera_family(device):
+    family = Path(device).name.split('-', 1)[0]
+    return 'ocelot' if family == 'titan' else family
+
+
 def register_read_plan(camera):
     """Build read-only control checks from the discovered camera, not its port."""
     if camera.enginecore:
@@ -173,7 +178,7 @@ def register_read_plan(camera):
         return [dict(name=name,command=['ECSwCtrl','-i','i2c','-d',camera.device,'-c','ru '+hex(address)],
                      kind='ec_integer',expected=value)
                 for name,address,value in [('width',0x180,width),('height',0x184,height),('pixel-format',0x260,ec_code(pixel))]]
-    family = Path(camera.device).name.split('-', 1)[0]
+    family = camera_family(camera.device)
     if family == 'dioneir':
         match = re.fullmatch(r'dioneir-i2c-(\d+)-[0-9a-fA-F]{4}-([0-9a-fA-F]{2})',
                              Path(camera.device).name)
@@ -183,10 +188,10 @@ def register_read_plan(camera):
                   '--dev-addr', hex(int(match[2], 16))]
         registers = (0x2f028, 0x2f02c, 0x80194)
         pixel_formats = [0x01080001, 0x01100007, 0x02180014]
-    elif family in ('ilumos', 'titan', 'microlynx'):
+    elif family in ('ilumos', 'ocelot', 'microlynx'):
         prefix = ['egCamCtrl.py', camera.device]
         registers = {'ilumos': (0x50000000, 0x50000004, 0x50000008),
-                     'titan': (0x500e0000, 0x500e0004, 0x500e0010),
+                     'ocelot': (0x500e0000, 0x500e0004, 0x500e0010),
                      'microlynx': (0x500e0008, 0x500e000c, 0x500e0018)}[family]
         pixel_formats = [0x01100007, 0x01100025]
     else:
@@ -544,7 +549,7 @@ cat /etc/nv_tegra_release
 dpkg-query -W 'jetson-l4t-*eg*'
 gst-launch-1.0 --version
 media-ctl -p
-for m in eg_ec_mipi dione_ir ilumos microlynx titan tegra_camera; do
+for m in eg_ec_mipi dione_ir ilumos microlynx ocelot titan tegra_camera; do
  if test -d /sys/module/$m; then
   echo MODULE=$m
   cat /sys/module/$m/srcversion 2>/dev/null
@@ -804,8 +809,8 @@ cat /proc/sys/kernel/random/boot_id
         return passed
 
     def test_xeneth(self, camera, phase):
-        family = Path(camera.device).name.split('-', 1)[0]
-        if self.options.skip_xeneth or family not in ('ilumos', 'microlynx', 'titan'):
+        family = camera_family(camera.device)
+        if self.options.skip_xeneth or family not in ('ilumos', 'microlynx', 'ocelot'):
             return True
         result = dict(key=camera.key, camera=camera.name, phase=phase, commands=[], passed=False)
         self.xeneth_results.append(result)
@@ -951,7 +956,7 @@ cat /proc/sys/kernel/random/boot_id
 
     def test_native_rejections(self, camera, label):
         fixed_pixel_format=self.fixed_capture(camera)
-        native_geometry=fixed_pixel_format or Path(camera.device).name.split('-')[0] in ('ilumos','microlynx','titan')
+        native_geometry=fixed_pixel_format or camera_family(camera.device) in ('ilumos','microlynx','ocelot')
         if not native_geometry:
             self.rejection_results.append(dict(key=camera.key,status='not_applicable',reason='No qualified native geometry policy'))
             return True

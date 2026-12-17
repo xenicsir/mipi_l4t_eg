@@ -6,7 +6,7 @@
 #include <dt-common/jetson/tegra234-p3767-0000-common.h>
 
 / {
-	overlay-name = "Exosens Cameras. CAM0:Titan";
+	overlay-name = "Exosens Cameras. CAM0:Ocelot";
 	jetson-header-name = "Jetson 24pin CSI Connector";
 	compatible = JETSON_COMPATIBLE_P3768;
 
@@ -21,7 +21,7 @@
 		target-path = "/host1x@13e00000/nvcsi@15a00000/channel@0/ports/port@0/endpoint@0";
 		__overlay__ {
 			bus-width=<2>;
-			remote-endpoint = <&titan_out0>;
+			remote-endpoint = <&ocelot_out0>;
 		};
 	};
 
@@ -33,9 +33,9 @@
 		};
 	};
 
-	// Enable Titan (I2C address 0x30 confirmed by Werner)
+	// Enable Ocelot (I2C address 0x30 confirmed by Werner)
 	fragment@3 {
-		target-path = "/cam_i2cmux/i2c@0/titan_b@30";
+		target-path = "/cam_i2cmux/i2c@0/ocelot_b@30";
 		__overlay__ {
          status = "okay";
 		};
@@ -44,8 +44,8 @@
 	fragment@6 {
 		target-path = "/tegra-camera-platform/modules/module0/drivernode0";
 		__overlay__ {
-			devname = "titan 9-0030";
-			proc-device-tree = "/proc/device-tree/cam_i2cmux/i2c@0/titan_b@30";
+			devname = "ocelot 9-0030";
+			proc-device-tree = "/proc/device-tree/cam_i2cmux/i2c@0/ocelot_b@30";
 		};
 	};
 

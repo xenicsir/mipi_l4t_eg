@@ -23,7 +23,7 @@ declare -A CAMERA_LANES=(
 	[Crius1280]="EC_2_lanes"
 	[iLumos]="iLumos"
 	[Microlynx]="Microlynx"
-	[Titan]="Titan"
+	[Ocelot]="Ocelot"
 )
 
 # Obsolete names, kept working for backward compatibility and mapped to the
@@ -33,13 +33,14 @@ declare -A CAMERA_LANES=(
 # current name only, one line per camera, while an old script keeps running.
 declare -A CAMERA_ALIASES=(
 	[MicroCube640]="MicroCube"      # obsolete name for MicroCube
+	[Titan]="Ocelot"
 )
 
 # Cameras that only ever stream 14/16-bit greyscale (no RGB or YUV mode)
 declare -A CAMERA_GREY_ONLY=(
 	[iLumos]=1
 	[Microlynx]=1
-	[Titan]=1
+	[Ocelot]=1
 )
 
 # Cameras requiring x4 MIPI lanes

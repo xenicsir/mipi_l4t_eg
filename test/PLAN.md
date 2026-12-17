@@ -52,7 +52,7 @@ test/
     verify_dt.py                    # vérification structure DT après overlay
 ```
 
-**Caméras testées :** Dione, MicroCube, MicroCube640, SmartIR640, Crius1280, iLumos, Microlynx, Titan
+**Caméras testées :** Dione, MicroCube, MicroCube640, SmartIR640, Crius1280, iLumos, Microlynx, Ocelot
 
 **Matrice de boards / versions L4T :**
 

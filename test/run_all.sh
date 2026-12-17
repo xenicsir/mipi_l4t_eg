@@ -59,8 +59,8 @@ echo "════════════════════════�
 python3 "$SCRIPT_DIR/config/test_tc358746_equivalence.py"
 
 echo ""
-echo "Titan driver transactions and shared camera control"
-python3 "$SCRIPT_DIR/config/test_titan_driver.py"
+echo "Ocelot driver transactions and shared camera control"
+python3 "$SCRIPT_DIR/config/test_ocelot_driver.py"
 python3 "$SCRIPT_DIR/config/test_ilumos_driver.py"
 python3 "$SCRIPT_DIR/config/test_v4l2_enumeration.py"
 python3 "$SCRIPT_DIR/config/test_rgb_memory_formats.py"

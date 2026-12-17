@@ -20,7 +20,7 @@ static inline bool eg_camera_native_resolution(const struct device_node *node)
 	return eg_camera_fixed_capture(node) || (node &&
 		(of_device_is_compatible(node, "exosens,ilumos") ||
 		 of_device_is_compatible(node, "exosens,microlynx") ||
-		 of_device_is_compatible(node, "exosens,titan")));
+		 of_device_is_compatible(node, "exosens,ocelot")));
 }
 
 /* Select the camera integration's RGB memory contract, not its CSI data type.

@@ -18,7 +18,7 @@ def classify(message, priority):
     # Retain it with an explicit classification, not as a capture failure.
     if re.search(r'\bbwmgr API not supported\s*$', message):
         return 'known_platform_message'
-    if re.search(r'\b(?:vi[245]?|nvcsi|csi|camera|capture|rtcpu|rce|camrtc|dione\w*|ilumos|titan|microlynx|eg.ec.mipi)\b', message, re.I) and re.search(r'error|failed|failure|timeout|timed out|discard|overflow|underflow|CHANSEL_|CSIMUX_|VIFALC_', message, re.I):
+    if re.search(r'\b(?:vi[245]?|nvcsi|csi|camera|capture|rtcpu|rce|camrtc|dione\w*|ilumos|ocelot|titan|microlynx|eg.ec.mipi)\b', message, re.I) and re.search(r'error|failed|failure|timeout|timed out|discard|overflow|underflow|CHANSEL_|CSIMUX_|VIFALC_', message, re.I):
         return 'camera_error'
     if priority <= 3:
         return 'kernel_error'

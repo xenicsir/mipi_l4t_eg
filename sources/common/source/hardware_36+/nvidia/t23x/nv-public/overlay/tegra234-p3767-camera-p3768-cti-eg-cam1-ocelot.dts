@@ -8,8 +8,8 @@
  */
 #define HADRON_DM_CAM_I2C_MUX
 
-#include "tegra234-p3767-camera-p3768-common-eg-cam1-titan.dtsi"
+#include "tegra234-p3767-camera-p3768-common-eg-cam1-ocelot.dtsi"
 
 / {
-	overlay-name = "Exosens Cameras for Connect Tech Hadron DM. CAM1:Titan";
+	overlay-name = "Exosens Cameras for Connect Tech Hadron DM. CAM1:Ocelot";
 };

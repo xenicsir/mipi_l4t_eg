@@ -37,9 +37,9 @@ dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam1-imx477.dtbo
 dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam0-microlynx.dtbo
 dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam1-microlynx.dtbo
 dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam0-ilumos.dtbo
-dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam0-titan.dtbo
+dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam0-ocelot.dtbo
 dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam1-ilumos.dtbo
-dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam1-titan.dtbo
+dtbo-$(BUILD_ENABLE) += tegra194-camera-eg-cam1-ocelot.dtbo
 
 
 ifneq ($(dtb-y),)

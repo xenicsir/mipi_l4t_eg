@@ -4,7 +4,7 @@
 /plugin/;
 
 / {
-	overlay-name = "Exosens Cameras. CAM0:Titan";
+	overlay-name = "Exosens Cameras. CAM0:Ocelot";
 	jetson-header-name = "Jetson AGX CSI Connector";
 	compatible = "nvidia,p3737-0000+p3701-0000", "nvidia,p3737-0000+p3701-0004", "nvidia,p3737-0000+p3701-0005";
 
@@ -19,7 +19,7 @@
 		target-path = "/host1x@13e00000/nvcsi@15a00000/channel@0/ports/port@0/endpoint@0";
 		__overlay__ {
 			bus-width=<2>;
-			remote-endpoint = <&titan_out0>;
+			remote-endpoint = <&ocelot_out0>;
 		};
 	};
 
@@ -31,9 +31,9 @@
 		};
 	};
 
-	// Enable Titan (I2C address 0x30 confirmed by Werner)
+	// Enable Ocelot (I2C address 0x30 confirmed by Werner)
 	fragment@3 {
-		target-path = "/i2c@31e0000/titan_a@30";
+		target-path = "/i2c@31e0000/ocelot_a@30";
 		__overlay__ {
 			status = "okay";
 		};
@@ -42,8 +42,8 @@
 	fragment@4 {
 		target-path = "/tegra-camera-platform/modules/module0/drivernode0";
 		__overlay__ {
-			devname = "titan 8-0030";
-			proc-device-tree = "/proc/device-tree/i2c@31e0000/titan_a@30";
+			devname = "ocelot 8-0030";
+			proc-device-tree = "/proc/device-tree/i2c@31e0000/ocelot_a@30";
 		};
 	};
 

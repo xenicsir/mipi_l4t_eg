@@ -187,7 +187,7 @@ typedef struct WriteMemCmdLayout {
 
 /* Historical compact WRITE ACK layout. The working MicroLynx client does not
  * cast received ACKs to this structure: it consumes CCD.scd_length_u16 bytes
- * and returns the CCD status. Titan follows the same payload-length semantics.
+ * and returns the CCD status. Ocelot follows the same payload-length semantics.
  */
 typedef struct WriteMemAckLayout {
     GenCPPrefixLayout prefix;

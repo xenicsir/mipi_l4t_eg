@@ -41,5 +41,5 @@ microlynx-objs := \
     gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o \
     gencp-over-i2c/gencp_client.o
 obj-$(CONFIG_VIDEO_MICROLYNX) += microlynx.o
-titan-objs := titan_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o gencp-over-i2c/gencp_client.o
-obj-$(CONFIG_VIDEO_TITAN) += titan.o
+ocelot-objs := ocelot_core.o gencp-over-i2c/libunio.o gencp-over-i2c/gencp_transport.o gencp-over-i2c/gencp_common.o gencp-over-i2c/gencp_client.o
+obj-$(CONFIG_VIDEO_OCELOT) += ocelot.o

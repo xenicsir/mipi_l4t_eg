@@ -1,6 +1,6 @@
 # GenCP control over the camera character device
 
-The iLumos, MicroLynx and Titan character devices expose complete GenCP memory
+The iLumos, MicroLynx and Ocelot character devices expose complete GenCP memory
 transactions through an atomic ioctl. Existing register and string ioctl calls
 remain available on the same device. V4L2 remains the video interface.
 

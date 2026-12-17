@@ -1014,9 +1014,9 @@ cameras:
 
   # Native sensor geometry and camera I2C address 0x30.
   # CSI timing, including line_length=1280, remains an iLumos placeholder.
-  titan:
-    name: "Titan"
-    dt_node_label_prefix: "titan_cam"
+  ocelot:
+    name: "Ocelot"
+    dt_node_label_prefix: "ocelot_cam"
     resolutions:
       - res: "1280x1024"
         enabled: true

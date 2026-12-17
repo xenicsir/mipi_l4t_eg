@@ -68,7 +68,7 @@ The runner reads EngineCore capability modes from the device tree independently
 of enumeration, and compares native dimensions/format with the camera sysfs and
 control-register reports. It checks metadata before and after captures.
 
-iLumos, MicroLynx and Titan also enumerate only their native geometry; their
+iLumos, MicroLynx and Ocelot also enumerate only their native geometry; their
 existing pixel-format control policies are preserved; in particular, iLumos
 retains runtime Y14/Y16-BE switching. The rejection test
 checks dimensions only for these families, then the normal streaming cases
@@ -125,7 +125,7 @@ restoration rather than abandoning a changed camera.
 `--camera-references-only` runs these checks, register reads and restoration
 captures without requiring an NVMM checker. `--skip-camera-reference` records
 an explicit coverage gap. An unavailable or unqualified camera-pattern profile
-(such as Titan absolute pixels) is `not_run`, never a
+(such as Ocelot absolute pixels) is `not_run`, never a
 pixel pass. Backend pixel comparison remains a separate test. The JSON report
 lists missing reference coverage per camera and advertised format, including
 formats omitted by `--current-format-only`.

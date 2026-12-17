@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Standalone ioctl client for iLumos, MicroLynx and Titan camera drivers.
+"""Standalone ioctl client for iLumos, MicroLynx and Ocelot camera drivers.
 
 The kernel driver owns the camera's wire protocol. Userspace sends the same
 register/string structures to all three drivers, with a different ioctl magic.
@@ -25,9 +25,10 @@ _STR_FMT = '<II256s'
 PROFILES = {
     'ilumos': ('iLumos', 'I', STR_MAX),
     'microlynx': ('MicroLynx', 'M', STR_MAX),
-    'titan': ('Titan', 'T', STR_MAX),
+    'ocelot': ('Ocelot', 'T', STR_MAX),
 }
-_DEVICE_NAME = re.compile(r'^(ilumos|microlynx|titan)-[0-9]+-[0-9a-fA-F]{4}$')
+_CAMERA_ALIASES = {'titan': 'ocelot'}
+_DEVICE_NAME = re.compile(r'^(ilumos|microlynx|ocelot|titan)-[0-9]+-[0-9a-fA-F]{4}$')
 _EXCLUDED_PREFIXES = ('dione', 'eg_ec', 'eg-ec', 'microcube', 'crius', 'smartir')
 
 
@@ -70,13 +71,15 @@ class Camera:
                 raise ValueError('Dione and eg_ec_mipi cameras are not supported by this tool')
             match = _DEVICE_NAME.fullmatch(name)
             if match:
-                families.add(match.group(1))
+                family = match.group(1)
+                families.add(_CAMERA_ALIASES.get(family, family))
         if len(families) > 1:
             raise ValueError('device name and symlink target identify different camera types')
         if camera_type is not None:
             camera_type = camera_type.lower()
+            camera_type = _CAMERA_ALIASES.get(camera_type, camera_type)
             if camera_type not in PROFILES:
-                raise ValueError('supported camera types: ilumos, microlynx, titan')
+                raise ValueError('supported camera types: ilumos, microlynx, ocelot')
             if families and camera_type not in families:
                 raise ValueError('camera type does not match the specified device')
         elif families:
@@ -169,12 +172,13 @@ def console(dev_path, camera_type=None):
 
 def main(argv=None, camera_type=None):
     parser = argparse.ArgumentParser(
-        description='Register access for iLumos, MicroLynx and Titan through their kernel drivers.',
+        description='Register access for iLumos, MicroLynx and Ocelot through their kernel drivers.',
         epilog='No device autodetection. Omit COMMAND to open an interactive console. '
                'Dione and eg_ec_mipi cameras are excluded.')
-    parser.add_argument('--camera', type=str.lower, choices=sorted(PROFILES),
+    parser.add_argument('--camera', type=lambda name: _CAMERA_ALIASES.get(name.lower(), name.lower()),
+                        choices=sorted(PROFILES),
                         help='camera type, needed only for a custom device name')
-    parser.add_argument('device', help='explicit camera chardev, e.g. /dev/titan-9-0030')
+    parser.add_argument('device', help='explicit camera chardev, e.g. /dev/ocelot-9-0030')
     commands = parser.add_subparsers(dest='command', metavar='COMMAND')
     for name, help_text in (
             ('read_reg32', 'read a 32-bit integer register'),

@@ -10,13 +10,13 @@ git commit, extracts it to a temp directory, and verifies:
   - At least one *-cams-dione.dtbo present
   - At least one *-cam*-ilumos.dtbo present
   - At least one *-cam*-microlynx.dtbo present
+  - At least one *-cam*-ocelot.dtbo present
   - Expected .ko camera drivers (32.x: ec + dione only; all others also
-    ilumos + microlynx)
+    ilumos + microlynx + ocelot)
 
-Vendors with `pristine_kernel: true` in eg_config.yaml (e.g. cti) ship neither the
-iLumos nor the Microlynx driver (Y16-only cameras, unsupported on a pristine
-kernel), so both the .ko and the *-ilumos/*-microlynx DTBO checks are skipped
-for them.
+Vendors with `pristine_kernel: true` in eg_config.yaml omit the iLumos,
+MicroLynx and Ocelot drivers and overlays. Those camera checks are skipped for
+these vendors.
 
 Runs on host. Requires: dpkg-deb, dtc, git.
 """
@@ -251,6 +251,8 @@ def check_package(deb_path, version_dir, label, som="", pristine_kernel=False):
                 passed += 1  # all DTBOs OK
 
             dtbo_names = {d.name for d in dtbos}
+            if any(name.endswith('-titan.dtbo') for name in dtbo_names):
+                errors.append('Obsolete Ocelot overlay filename found in boot/')
 
             # cams-dione.dtbo present
             if any("cams-dione" in n for n in dtbo_names):
@@ -265,10 +267,10 @@ def check_package(deb_path, version_dir, label, som="", pristine_kernel=False):
                 else:
                     errors.append("No *-cam*-ilumos.dtbo found in boot/")
 
-                if any(re.search(r"cam\d+-titan", n) for n in dtbo_names):
+                if any(re.search(r"cam\d+-ocelot", n) for n in dtbo_names):
                     passed += 1
                 else:
-                    errors.append("No *-cam*-titan.dtbo found in boot/")
+                    errors.append("No *-cam*-ocelot.dtbo found in boot/")
 
                 # cam*-microlynx.dtbo present
                 if any(re.search(r"cam\d+-microlynx", n) for n in dtbo_names):
@@ -284,9 +286,11 @@ def check_package(deb_path, version_dir, label, som="", pristine_kernel=False):
             else:
                 errors.append(f"{ko} missing from lib/modules/")
 
-        # ilumos.ko, microlynx.ko — see has_y16_cams above
+        # 14/16-bit greyscale drivers — see has_y16_cams above.
+        if find_ko(extract_dir, 'titan.ko'):
+            errors.append('Obsolete Ocelot module filename found in lib/modules/')
         if has_y16_cams:
-            for ko in ("ilumos.ko", "microlynx.ko", "titan.ko"):
+            for ko in ("ilumos.ko", "microlynx.ko", "ocelot.ko"):
                 if find_ko(extract_dir, ko):
                     passed += 1
                 else:

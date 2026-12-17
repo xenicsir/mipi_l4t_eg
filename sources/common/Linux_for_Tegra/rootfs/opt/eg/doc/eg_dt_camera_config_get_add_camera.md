@@ -76,8 +76,8 @@ CAMERA_DATABASE=(
 )
 ```
 
-**Note**: iLumos and Titan share I2C address 0x30. Distinguish them by their
-device tree node names (`ilumos_*@30` and `titan_*@30`), not by lane count.
+**Note**: iLumos and Ocelot share I2C address 0x30. Distinguish them by their
+device tree node names (`ilumos_*@30` and `ocelot_*@30`), not by lane count.
 
 ### Example 3: Adding a Variant of Existing Camera
 

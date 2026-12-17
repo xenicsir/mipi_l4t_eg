@@ -1417,9 +1417,9 @@
 						};
 					};
 				};
-				/* Titan I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
-				titan_cam0: titan_a@30 {
-					compatible = "exosens,titan";
+				/* Ocelot I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
+				ocelot_cam0: ocelot_a@30 {
+					compatible = "exosens,ocelot";
 					/* Time allowed for the camera to boot before the driver
 					 * gives up on the first I2C access. Tune per board: a
 					 * carrier that switches camera power or reset probes
@@ -1430,10 +1430,10 @@
 					// exosens,probe-timeout-ms = <2000>;
 					reg = <0x30>;
 					status = "disabled";
-					sensor_model = "titan";
+					sensor_model = "ocelot";
 					use_sensor_mode_id = "false";
 
-					mode0 { // TITAN_MODE_1280x1024_RAW16_BE
+					mode0 { // OCELOT_MODE_1280x1024_RAW16_BE
 						num_lanes = "2";
 						tegra_sinterface = "serial_a";
 						phy_mode = "DPHY";
@@ -1473,7 +1473,7 @@
 						default_exp_time = "2495"; /* us */
 					};
 
-					mode1 { // TITAN_MODE_1280x1024_RAW14
+					mode1 { // OCELOT_MODE_1280x1024_RAW14
 						num_lanes = "2";
 						tegra_sinterface = "serial_a";
 						phy_mode = "DPHY";
@@ -1519,7 +1519,7 @@
 						#size-cells = <0>;
 						port@0 {
 							reg = <0>;
-							titan_out0: endpoint {
+							ocelot_out0: endpoint {
 								port-index = <0>;
 								bus-width = <2>;
 								remote-endpoint = <&rbpcv2_csi_in0>;
@@ -2550,9 +2550,9 @@
 						};
 					};
 				};
-				/* Titan I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
-				titan_cam1: titan_g@30 {
-					compatible = "exosens,titan";
+				/* Ocelot I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
+				ocelot_cam1: ocelot_g@30 {
+					compatible = "exosens,ocelot";
 					/* Time allowed for the camera to boot before the driver
 					 * gives up on the first I2C access. Tune per board: a
 					 * carrier that switches camera power or reset probes
@@ -2563,10 +2563,10 @@
 					// exosens,probe-timeout-ms = <2000>;
 					reg = <0x30>;
 					status = "disabled";
-					sensor_model = "titan";
+					sensor_model = "ocelot";
 					use_sensor_mode_id = "false";
 
-					mode0 { // TITAN_MODE_1280x1024_RAW16_BE
+					mode0 { // OCELOT_MODE_1280x1024_RAW16_BE
 						num_lanes = "2";
 						tegra_sinterface = "serial_g";
 						phy_mode = "DPHY";
@@ -2606,7 +2606,7 @@
 						default_exp_time = "2495"; /* us */
 					};
 
-					mode1 { // TITAN_MODE_1280x1024_RAW14
+					mode1 { // OCELOT_MODE_1280x1024_RAW14
 						num_lanes = "2";
 						tegra_sinterface = "serial_g";
 						phy_mode = "DPHY";
@@ -2652,7 +2652,7 @@
 						#size-cells = <0>;
 						port@0 {
 							reg = <0>;
-							titan_out1: endpoint {
+							ocelot_out1: endpoint {
 								port-index = <6>;
 								bus-width = <2>;
 								remote-endpoint = <&rbpcv2_csi_in1>;
@@ -3682,9 +3682,9 @@
 						};
 					};
 				};
-				/* Titan I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
-				titan_cam2: titan_e@30 {
-					compatible = "exosens,titan";
+				/* Ocelot I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
+				ocelot_cam2: ocelot_e@30 {
+					compatible = "exosens,ocelot";
 					/* Time allowed for the camera to boot before the driver
 					 * gives up on the first I2C access. Tune per board: a
 					 * carrier that switches camera power or reset probes
@@ -3695,10 +3695,10 @@
 					// exosens,probe-timeout-ms = <2000>;
 					reg = <0x30>;
 					status = "disabled";
-					sensor_model = "titan";
+					sensor_model = "ocelot";
 					use_sensor_mode_id = "false";
 
-					mode0 { // TITAN_MODE_1280x1024_RAW16_BE
+					mode0 { // OCELOT_MODE_1280x1024_RAW16_BE
 						num_lanes = "2";
 						tegra_sinterface = "serial_e";
 						phy_mode = "DPHY";
@@ -3738,7 +3738,7 @@
 						default_exp_time = "2495"; /* us */
 					};
 
-					mode1 { // TITAN_MODE_1280x1024_RAW14
+					mode1 { // OCELOT_MODE_1280x1024_RAW14
 						num_lanes = "2";
 						tegra_sinterface = "serial_e";
 						phy_mode = "DPHY";
@@ -3784,7 +3784,7 @@
 						#size-cells = <0>;
 						port@0 {
 							reg = <0>;
-							titan_out2: endpoint {
+							ocelot_out2: endpoint {
 								port-index = <4>;
 								bus-width = <2>;
 								remote-endpoint = <&rbpcv2_csi_in2>;
@@ -4814,9 +4814,9 @@
 						};
 					};
 				};
-				/* Titan I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
-				titan_cam3: titan_c@30 {
-					compatible = "exosens,titan";
+				/* Ocelot I2C 0x30 confirmed by Werner; iLumos CSI timing remains provisional. */
+				ocelot_cam3: ocelot_c@30 {
+					compatible = "exosens,ocelot";
 					/* Time allowed for the camera to boot before the driver
 					 * gives up on the first I2C access. Tune per board: a
 					 * carrier that switches camera power or reset probes
@@ -4827,10 +4827,10 @@
 					// exosens,probe-timeout-ms = <2000>;
 					reg = <0x30>;
 					status = "disabled";
-					sensor_model = "titan";
+					sensor_model = "ocelot";
 					use_sensor_mode_id = "false";
 
-					mode0 { // TITAN_MODE_1280x1024_RAW16_BE
+					mode0 { // OCELOT_MODE_1280x1024_RAW16_BE
 						num_lanes = "2";
 						tegra_sinterface = "serial_c";
 						phy_mode = "DPHY";
@@ -4870,7 +4870,7 @@
 						default_exp_time = "2495"; /* us */
 					};
 
-					mode1 { // TITAN_MODE_1280x1024_RAW14
+					mode1 { // OCELOT_MODE_1280x1024_RAW14
 						num_lanes = "2";
 						tegra_sinterface = "serial_c";
 						phy_mode = "DPHY";
@@ -4916,7 +4916,7 @@
 						#size-cells = <0>;
 						port@0 {
 							reg = <0>;
-							titan_out3: endpoint {
+							ocelot_out3: endpoint {
 								port-index = <2>;
 								bus-width = <2>;
 								remote-endpoint = <&rbpcv2_csi_in3>;

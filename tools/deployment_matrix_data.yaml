@@ -116,7 +116,7 @@ platforms:
       vendor: cti_pristine
       carrier: hadron_dm
       versions: ["36.5.0"]
-    unsupported_cameras: [ilumos, microlynx, titan]
+    unsupported_cameras: [ilumos, microlynx, ocelot]
     unsupported_formats: [Y16, "Y16 -BE", Y14]
     notes:
       - "Keeps the CTI kernel and camera framework. Dione RGB and EngineCore RGB/YUYV are the qualification targets."
@@ -132,7 +132,7 @@ platforms:
       vendor: cti_pristine
       carrier: rogue_rx
       versions: ["39.2"]
-    unsupported_cameras: [ilumos, microlynx, titan]
+    unsupported_cameras: [ilumos, microlynx, ocelot]
     unsupported_formats: [Y16, "Y16 -BE", Y14]
     notes:
       - "Build and package support only; no Rogue-RX streaming qualification."
@@ -161,8 +161,8 @@ cameras:
     name: "iLumos"
     csi_lanes: 2
 
-  titan:
-    name: "Titan"
+  ocelot:
+    name: "Ocelot"
     csi_lanes: 2  # placeholder copied from iLumos; confirm with hardware
 
   microlynx:
@@ -262,8 +262,8 @@ deployment_matrix:
         32.7.4: "not_supported||"
         32.7.5: "not_supported||"
         32.7.6: "not_supported||"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         32.7.1: "not_supported||"
         32.7.4: "not_supported||"
         32.7.5: "not_supported||"
@@ -302,8 +302,8 @@ deployment_matrix:
         32.7.4: "not_supported||"
         32.7.5: "not_supported||"
         32.7.6: "not_supported||"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         32.7.1: "not_supported||"
         32.7.4: "not_supported||"
         32.7.5: "not_supported||"
@@ -358,8 +358,8 @@ deployment_matrix:
         35.6.1: "tested|l4t-35.6.1|ilumos-xnx-l4t-35.6.1.deb"
         35.6.2: "tested|l4t-35.6.2|ilumos-xnx-l4t-35.6.2.deb"
         35.6.4: "theoretically_supported|l4t-35.6.4|ilumos-xnx-l4t-35.6.4.deb"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
         35.5.0: "not_supported||"
@@ -454,8 +454,8 @@ deployment_matrix:
         36.4.4: "theoretically_supported|l4t-36.4.4|ilumos-orin-l4t-36.4.4.deb"
         36.5.0: "theoretically_supported|l4t-36.5.0|ilumos-orin-l4t-36.5.0.deb"
         39.2: "theoretically_supported|3.0|jetson-l4t-39.2-jp7.2-eg-cams.deb"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.1: "not_supported||"
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
@@ -522,8 +522,8 @@ deployment_matrix:
         36.4: "tested|l4t-36.4|ilumos-auvidea-l4t-36.4.deb"
         36.4.3: "tested|l4t-36.4.3|ilumos-auvidea-l4t-36.4.3.deb"
         36.4.4: "tested|l4t-36.4.4|ilumos-auvidea-l4t-36.4.4.deb"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.1: "not_supported||"
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
@@ -608,8 +608,8 @@ deployment_matrix:
         36.5.0: "theoretically_supported|l4t-36.5.0|ilumos-ornx-l4t-36.5.0.deb"
         39.2: "tested|3.0|jetson-l4t-39.2-jp7.2-eg-cams.deb"
         39.2.2: "tested|develop|"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
         35.5.0: "not_supported||"
@@ -704,8 +704,8 @@ deployment_matrix:
         36.4.4: "theoretically_supported|l4t-36.4.4|ilumos-ornx-l4t-36.4.4.deb"
         36.5.0: "theoretically_supported|l4t-36.5.0|ilumos-ornx-l4t-36.5.0.deb"
         39.2: "theoretically_supported|3.0|jetson-l4t-39.2-jp7.2-eg-cams.deb"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
         35.5.0: "not_supported||"
@@ -800,8 +800,8 @@ deployment_matrix:
         36.4.4: "theoretically_supported|l4t-36.4.4|ilumos-forecr-l4t-36.4.4.deb"
         36.5.0: "theoretically_supported|l4t-36.5.0|ilumos-forecr-l4t-36.5.0.deb"
         39.2: "theoretically_supported|3.0|jetson-l4t-39.2-jp7.2-eg-cams.deb"
-      # Titan hardware/register map not confirmed; no validated deployment yet.
-      titan:
+      # Ocelot hardware/register map not confirmed; no validated deployment yet.
+      ocelot:
         35.3.1: "not_supported||"
         35.4.1: "not_supported||"
         35.5.0: "not_supported||"

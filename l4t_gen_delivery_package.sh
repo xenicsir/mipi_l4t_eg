@@ -287,6 +287,8 @@ if [[ "$CAMERA_CONFIGURATION" == "manual" ]]; then
    done
 else
 for dtb in $ROOTFS_DIR/boot/*-eg-*.dtb*; do
+   # An incremental build can still contain the former Ocelot overlays.
+   [[ "$dtb" == *-titan.dtbo ]] && continue
    if [[ -f "$dtb" ]]; then
       mkdir -p "${PACKAGE_NAME}/boot/"
       sudo cp "$dtb" "${PACKAGE_NAME}/boot/"
@@ -312,7 +314,8 @@ if [[ $STANDALONE_BUILD -eq 1 ]]; then
 
    if [[ -d "$MODULES_SRC" ]]; then
       mkdir -p "$MODULES_DEST"
-      sudo rsync -a --exclude='build' --exclude='source' "$MODULES_SRC/" "$MODULES_DEST/"
+      sudo rsync -a --exclude='build' --exclude='source' \
+          --exclude='drivers/media/i2c/titan.ko*' "$MODULES_SRC/" "$MODULES_DEST/"
       MODULE_COUNT=$(find "$MODULES_DEST" -name "*.ko" | wc -l)
       echo "  Copied $MODULE_COUNT kernel modules to ${KERNEL_VERSION}/"
    else
@@ -700,7 +703,7 @@ else
             *MicroCube*)     cam_type="MicroCube640" ;;
             *iLumos*|*ilumos*) cam_type="iLumos" ;;
             *Microlynx*|*microlynx*) cam_type="Microlynx" ;;
-            *Titan*|*titan*) cam_type="Titan" ;;
+            *Ocelot*|*ocelot*|*Titan*|*titan*) cam_type="Ocelot" ;;
             *Dione*)         cam_type="Dione" ;;
             *)               continue ;;
          esac

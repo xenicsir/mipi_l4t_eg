@@ -649,7 +649,7 @@ class RegressionTests(unittest.TestCase):
     def test_control_profiles_keep_camera_specific_register_maps(self):
         group = MODULE.parse_configuration(CONFIG)[0].groups[0]
         for family, addresses in [('ilumos', ['0x50000000', '0x50000004', '0x50000008']),
-                                  ('titan', ['0x500e0000', '0x500e0004', '0x500e0010']),
+                                  ('ocelot', ['0x500e0000', '0x500e0004', '0x500e0010']),
                                   ('microlynx', ['0x500e0008', '0x500e000c', '0x500e0018'])]:
             camera = MODULE.Camera(0, family, True, device='/dev/' + family + '-42-0030', groups=[group])
             plan = MODULE.register_read_plan(camera)
@@ -746,7 +746,7 @@ class RegressionTests(unittest.TestCase):
                 self.assertEqual(runner.xeneth_results[0]['passed'], expected)
 
     def test_xeneth_basic_not_applicable_is_specific_to_ilumos(self):
-        for family, expected in [('ilumos', True), ('microlynx', False), ('titan', False)]:
+        for family, expected in [('ilumos', True), ('microlynx', False), ('ocelot', False)]:
             with self.subTest(family=family), tempfile.TemporaryDirectory() as tmp:
                 runner = self.runner(tmp)
                 camera = runner.refresh.return_value

@@ -2,7 +2,7 @@
 """Run real MicroLynx chardev operations through open/unbind/close."""
 from pathlib import Path
 import subprocess,tempfile,unittest
-from test_titan_driver import function
+from test_ocelot_driver import function
 ROOT=Path(__file__).resolve().parents[2]
 LIB=ROOT/'sources/common/source/nvidia-oot/drivers/media/i2c/gencp-over-i2c'
 DRIVER=LIB.parent/'microlynx_core.c'
